@@ -13,8 +13,8 @@ Model labels are recorded as supplied for this build log. The commit SHAs identi
 
 | Stage | Status | Model and rationale | Capabilities and artifacts | Verification |
 |---|---|---|---|---|
-| 1. Understand | Documented · sign-off pending | GPT-6.2 Sol (High) — domain benchmarks, anti-fraud design and DPDP child privacy have high architectural impact. | Primary-source research and the project `security-best-practices` skill, including the browser JavaScript, React and Next.js security references. Artifacts are [Stage 1 Understand](STAGE_1_UNDERSTAND.md) and this evidence pack. | Compared research and provider terms with the proposed requirements. Published sprint references are distinguished from synthetic benchmarks. Field results, legal clearance, free-tier operations and implementation controls remain unverified. Stage 1 commit is recorded below. |
-| 2. Plan | Pending | — | — | — |
+| 1. Understand | Approved | GPT-6.2 Sol (High) — domain benchmarks, anti-fraud design and DPDP child privacy have high architectural impact. | Primary-source research and the project `security-best-practices` skill, including the browser JavaScript, React and Next.js security references. Artifacts are [Stage 1 Understand](STAGE_1_UNDERSTAND.md) and this evidence pack. | Owner approved synthetic-only public demo, U-19 coverage, offline/retest/appeal tiers and the no-LLM stack. Stage 2 records the changed decisions. Field results, legal clearance, free-tier operations and implementation controls remain unverified. |
+| 2. Plan | Documented · approval pending | GPT-6.2 Sol (High) — auth, offline evidence, data model and trust decisions govern multiple implementation stages. | Referenced `next-best-practices`, `security-best-practices`, `better-auth-best-practices`, `frontend-design`, `tailwind-design-system`, `code-simplification`, `vitest`, and `playwright-best-practices`. Delivered [Stage 2 Plan](STAGE_2_PLAN.md), [AGENTS.md](../AGENTS.md) and this update. | Docs-only scope and links verified. Stack interfaces checked against official docs. No runtime, field or deployment verification at this stage. Artifact SHA recorded below after commit. |
 | 3. Build | Pending | — | — | — |
 | 4. Test | Pending | — | — | — |
 | 5. Review | Pending | — | — | — |
@@ -25,3 +25,7 @@ Model labels are recorded as supplied for this build log. The commit SHAs identi
 ## Stage 1 provenance
 
 Stage 1 artifact commit `19a181dac4086116bbe8e4bbb9911efbe048d37d` records both documents. This follow-up records the SHA in the evidence pack so the original artifact commit remains addressable.
+
+## Stage 2 provenance
+
+Stage 2 artifact SHA pending initial commit. Record it in a follow-up so the original commit remains addressable.
