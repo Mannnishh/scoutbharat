@@ -28,4 +28,4 @@ Stage 1 artifact commit `19a181dac4086116bbe8e4bbb9911efbe048d37d` records both 
 
 ## Stage 2 provenance
 
-Stage 2 artifact SHA pending initial commit. Record it in a follow-up so the original commit remains addressable.
+Stage 2 artifact commit `f530309795eed2ccb546e6db60bf9de8bd196916` records the plan, engineering rules and evidence update. This follow-up records its stable SHA.
