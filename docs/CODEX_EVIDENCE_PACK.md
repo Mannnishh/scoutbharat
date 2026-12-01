@@ -24,4 +24,4 @@ Model labels are recorded as supplied for this build log. The commit SHAs identi
 
 ## Stage 1 provenance
 
-Stage 1 artifact commit: pending initial commit. A follow-up will record its SHA because embedding a commit's own SHA changes the commit.
+Stage 1 artifact commit `19a181dac4086116bbe8e4bbb9911efbe048d37d` records both documents. This follow-up records the SHA in the evidence pack so the original artifact commit remains addressable.
