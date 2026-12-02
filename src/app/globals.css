@@ -73,3 +73,25 @@ body {
   .demo-layout { grid-template-columns: 1.2fr .8fr; }
   .reference-list { grid-template-columns: repeat(3, 1fr); }
 }
+
+.capture-layout { max-width: 45rem; padding-block: 2.5rem; }
+.capture-layout h1 { font-size: clamp(2.4rem, 7vw, 4.25rem); font-weight: 850; letter-spacing: -.06em; line-height: 1.05; }
+.capture-layout header p { color: var(--color-touchline); margin-block: .65rem 1rem; }
+.capture-layout a { color: var(--color-floodlight); text-decoration: underline; }
+.capture-panel, .benchmark-radar { border-top: 2px solid var(--color-touchline); margin-top: 1.25rem; padding-top: 1rem; }
+.capture-panel h2, .benchmark-radar h2 { font-size: 1.3rem; font-weight: 750; }
+.capture-panel h3 { margin-top: .7rem; font-weight: 700; }
+.capture-panel p { color: var(--color-touchline); }
+.capture-panel select { display: block; min-height: 44px; max-width: 100%; margin-block: .25rem .8rem; padding-inline: .5rem; border: 1px solid var(--color-touchline); background: var(--color-dugout); }
+.capture-check { display: block; padding-block: .6rem; }
+.capture-check input { accent-color: var(--color-floodlight); }
+.capture-gestures { margin-top: 1rem; padding-inline-start: .85rem; border-inline-start: 2px solid var(--color-dry-earth); }
+.capture-gestures ol { list-style: decimal inside; }
+.benchmark-radar svg { width: min(100%, 20rem); display: block; margin-inline: auto; color: var(--color-touchline); }
+.benchmark-radar svg text { fill: var(--color-chalk); font-size: 10px; }
+.radar-trace { stroke: var(--color-floodlight); stroke-width: 2; }
+.radar-point { fill: var(--color-floodlight); }
+.benchmark-radar table { width: 100%; table-layout: fixed; font-size: .88rem; overflow-wrap: anywhere; }
+.benchmark-radar th, .benchmark-radar td { padding: .45rem .2rem; text-align: left; border-bottom: 1px solid #3b5146; }
+.benchmark-radar th:first-child { width: 43%; }
+.benchmark-radar th:nth-child(2) { width: 16%; }

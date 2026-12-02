@@ -1,17 +1,23 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { getSchema } from "better-auth/db";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as authGet, POST as authPost } from "@/app/api/auth/[...all]/route";
 import { POST as start } from "@/app/api/v1/demo/session/route";
 import { POST as switchPersona } from "@/app/api/v1/demo/persona/route";
+import { GET as passport } from "@/app/api/v1/players/[id]/route";
+import { POST as consent } from "@/app/api/v1/players/[id]/consent/route";
+import { POST as challenge } from "@/app/api/v1/players/[id]/challenges/route";
+import { POST as benchmark } from "@/app/api/v1/players/[id]/benchmarks/route";
 import { openDatabase } from "@/db/connection";
-import { auditLogs, users, workspaces } from "@/db/schema";
+import { auditLogs, captureChallenges, playerProfiles, users, workspaces } from "@/db/schema";
 import { authModelOptions } from "@/server/auth/options";
 import { closeDatabase, getDb } from "@/server/data/db";
 import { consumeLimit } from "@/server/data/rate-limit";
+import { provisionDemo } from "@/server/data/demo";
+import { fixtureQuality } from "../../public/offline/fixtures.js";
 
 const origin = "http://127.0.0.1:3219";
 const file = `scoutbharat-integration-${randomUUID()}.db`;
@@ -24,6 +30,104 @@ beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_SECRET", randomBytes(40).toString("hex"));
   connection = openDatabase();
   await migrate(connection.db, { migrationsFolder: "drizzle" });
+});
+
+async function captureFixture() {
+  const { response, projection } = await provisionDemo(randomUUID());
+  const [profile] = await getDb().select({ id: playerProfiles.id }).from(playerProfiles)
+    .where(eq(playerProfiles.workspaceId, projection.workspaceId));
+  const path = `/api/v1/players/${profile.id}`;
+  const headers = { cookie: cookieOf(response), "x-csrf-token": projection.csrfToken };
+  const route = { params: Promise.resolve({ id: profile.id }) };
+  return { path, headers, route };
+}
+
+const offlineBody = {
+  protocolVersion: "contest-v1", drill: "sprint20", consentVersion: 1, rawValue: 3500,
+  qualitySummary: fixtureQuality, captureMode: "offline",
+};
+
+describe("capture API", () => {
+  it("does not expose another workspace or accept media or client tiers", async () => {
+    const a = await captureFixture();
+    const b = await captureFixture();
+    expect((await passport(authRequest(b.path, a.headers.cookie), b.route)).status).toBe(404);
+    expect((await challenge(post(b.path + "/challenges", JSON.stringify({ drill: "sprint20", protocolVersion: "contest-v1" }),
+      a.headers), b.route)).status).toBe(404);
+    expect((await benchmark(post(a.path, "video", { ...a.headers, "content-type": "video/mp4" }), a.route)).status).toBe(415);
+    expect((await benchmark(post(a.path, JSON.stringify({ ...offlineBody, tier: "review_ready" }), a.headers), a.route)).status).toBe(400);
+    expect((await benchmark(post(a.path, JSON.stringify({ ...offlineBody, rawValue: 999 }), a.headers), a.route)).status).toBe(422);
+    expect((await benchmark(post(a.path, JSON.stringify({ ...offlineBody, protocolVersion: "unknown" }), a.headers), a.route)).status).toBe(422);
+    expect((await benchmark(post(a.path, JSON.stringify(offlineBody), { ...a.headers, "x-csrf-token": b.headers["x-csrf-token"] }),
+      a.route)).status).toBe(403);
+    const result = await passport(authRequest(a.path, a.headers.cookie), a.route);
+    expect(result.headers.get("cache-control")).toContain("no-store");
+    const data = (await result.json()).data;
+    expect(data).toMatchObject({ initials: "A.K.", ageBand: "U-15", consent: { version: 1 } });
+    expect(data).not.toHaveProperty("dob");
+  });
+
+  it("replays equal mutations, rejects conflicts, and immediately blocks sync after withdrawal", async () => {
+    const { path, headers, route } = await captureFixture();
+    const keyed = { ...headers, "idempotency-key": randomUUID() };
+    const first = await benchmark(post(path, JSON.stringify(offlineBody), keyed), route);
+    expect(first.status).toBe(201);
+    expect((await first.json()).data).toMatchObject({ tier: "offline_queued", percentile: 70 });
+    expect((await benchmark(post(path, JSON.stringify(offlineBody), keyed), route)).status).toBe(200);
+    expect((await benchmark(post(path, JSON.stringify({ ...offlineBody, rawValue: 3600 }), keyed), route)).status).toBe(409);
+    expect((await consent(post(path, '{"action":"withdraw","expectedVersion":2}', headers), route)).status).toBe(409);
+    expect((await consent(post(path, '{"action":"withdraw","expectedVersion":1}', headers), route)).status).toBe(200);
+    expect((await benchmark(post(path, JSON.stringify(offlineBody), keyed), route)).status).toBe(403);
+    expect((await benchmark(post(path, JSON.stringify({ ...offlineBody, consentVersion: 2 }),
+      { ...headers, "idempotency-key": randomUUID() }), route)).status).toBe(403);
+  });
+
+  it("consumes a bound challenge once, rejects expired nonces, and flags simulated anomalies", async () => {
+    const { path, headers, route } = await captureFixture();
+    const issue = async () => {
+      const response = await challenge(post(path, JSON.stringify({ drill: "sprint20", protocolVersion: "contest-v1" }), headers), route);
+      expect(response.status).toBe(201);
+      const { data } = await response.json();
+      expect(new Set(data.gestures).size).toBe(2);
+      return data;
+    };
+    const submit = (data: { id: string; nonce: string }, flagged = false) => benchmark(post(path, JSON.stringify({
+      ...offlineBody, captureMode: "online", challengeId: data.id, nonce: data.nonce,
+      qualitySummary: { ...fixtureQuality, scaleErrorBp: flagged ? 1001 : 0 },
+    }), { ...headers, "idempotency-key": randomUUID() }), route);
+    const fresh = await issue();
+    const result = await submit(fresh, true);
+    expect(result.status).toBe(201);
+    expect((await result.json()).data).toMatchObject({ tier: "flagged_retest", flags: ["ball_scale"] });
+    expect((await submit(fresh)).status).toBe(410);
+    const expired = await issue();
+    await getDb().update(captureChallenges).set({ expiresAt: Date.now() - 1 }).where(eq(captureChallenges.id, expired.id));
+    expect((await submit(expired)).status).toBe(410);
+    const valid = await submit(await issue());
+    expect(valid.status).toBe(201);
+    expect((await valid.json()).data.tier).toBe("review_ready");
+  });
+
+  it("requires active scout sharing and limits the scout projection to benchmark evidence", async () => {
+    const { path, headers, route } = await captureFixture();
+    expect((await consent(post(path, '{"action":"share","expectedVersion":1}', headers), route)).status).toBe(200);
+    const switched = await switchPersona(post("/api/v1/demo/persona", '{"persona":"scout"}', headers));
+    expect(switched.status).toBe(200);
+    const scoutCookie = cookieOf(switched);
+    const scout = await passport(authRequest(path, scoutCookie), route);
+    expect(scout.status).toBe(200);
+    const { data } = await scout.json();
+    expect(data).not.toHaveProperty("consent");
+    expect(data).not.toHaveProperty("dob");
+    const guardian = await switchPersona(post("/api/v1/demo/persona", '{"persona":"guardian"}', {
+      cookie: scoutCookie, "x-csrf-token": (await switched.json()).data.csrfToken,
+    }));
+    expect(guardian.status).toBe(200);
+    const guardianHeaders = { cookie: cookieOf(guardian), "x-csrf-token": (await guardian.json()).data.csrfToken };
+    expect((await consent(post(path, '{"action":"unshare","expectedVersion":2}', guardianHeaders), route)).status).toBe(200);
+    const scoutAgain = await switchPersona(post("/api/v1/demo/persona", '{"persona":"scout"}', guardianHeaders));
+    expect((await passport(authRequest(path, cookieOf(scoutAgain)), route)).status).toBe(404);
+  });
 });
 
 afterAll(async () => {
@@ -102,7 +206,7 @@ describe("synthetic workspace foundation", () => {
     const [members] = await getDb().select({ total: count() }).from(users).where(eq(users.workspaceId, a.workspaceId));
     expect(members.total).toBe(3);
     const [rotation] = await getDb().select({ total: count() }).from(auditLogs)
-      .where(eq(auditLogs.eventCode, "demo.persona_switched"));
+      .where(and(eq(auditLogs.eventCode, "demo.persona_switched"), eq(auditLogs.workspaceId, a.workspaceId)));
     expect(rotation.total).toBe(1);
     await getDb().update(workspaces).set({ expiresAt: Date.now() - 1 }).where(eq(workspaces.id, a.workspaceId));
     expect((await (await authGet(authRequest("/api/auth/get-session", newCookie))).json()).data).toBeNull();

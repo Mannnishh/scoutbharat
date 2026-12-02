@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { ZodType } from "zod";
+import type { ZodError, ZodType } from "zod";
 import { authOrigin } from "@/server/auth/config";
 
 export const APP_BODY_BYTES = 32 * 1024;
@@ -19,7 +19,8 @@ export function requireOrigin(request: Request) {
   }
 }
 
-export async function readJson<T>(request: Request, schema: ZodType<T>, limit = APP_BODY_BYTES) {
+export async function readJson<T>(request: Request, schema: ZodType<T>, limit = APP_BODY_BYTES,
+  schemaError?: (error: ZodError) => HttpError) {
   const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (contentType !== "application/json" || ![null, "identity"].includes(request.headers.get("content-encoding"))) {
     throw new HttpError(415, "unsupported_content_type");
@@ -53,7 +54,7 @@ export async function readJson<T>(request: Request, schema: ZodType<T>, limit = 
     throw new HttpError(400, "invalid_json");
   }
   const validated = schema.safeParse(body);
-  if (!validated.success) throw new HttpError(400, "invalid_request");
+  if (!validated.success) throw schemaError?.(validated.error) ?? new HttpError(400, "invalid_request");
   return validated.data;
 }
 

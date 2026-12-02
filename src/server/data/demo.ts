@@ -33,6 +33,7 @@ export async function provisionDemo(requestId: string) {
   const db = getDb();
   const now = Date.now();
   const date = new Date(now);
+  const contestYear = new Date(now + 330 * 60_000).getUTCFullYear();
   const expiresAt = now + day;
   const workspaceId = randomUUID();
   const academyId = randomUUID();
@@ -64,7 +65,7 @@ export async function provisionDemo(requestId: string) {
     })));
     await tx.insert(playerProfiles).values({
       id: profileId, workspaceId, guardianUserId: guardian.id, initials: "A.K.",
-      dob: `${date.getUTCFullYear() - 14}-01-01`, stateCode: "DEMO",
+      dob: `${contestYear - 14}-01-01`, stateCode: "DEMO",
       position: "MID", visibility: "private", createdAt: now, updatedAt: now,
     });
     await tx.insert(guardianConsents).values({
