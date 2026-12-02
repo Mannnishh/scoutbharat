@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test";
+
+test("landing links to the synthetic demo with secure headers and no model requests", async ({ page }) => {
+  const requested: string[] = [];
+  page.on("request", (request) => requested.push(request.url()));
+  await page.setViewportSize({ width: 360, height: 800 });
+  const response = await page.goto("/");
+  expect(response?.headers()["content-security-policy"]).toMatch(/nonce-[^']+'.*frame-ancestors 'none'/);
+  expect(response?.headers()["cache-control"]).toContain("no-store");
+  expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(response?.headers()["permissions-policy"]).toContain("camera=()");
+  await expect(page.getByRole("heading", { name: "Every ground has talent." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Initial Synthetic Calibration References" })).toBeVisible();
+  expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.getByRole("link", { name: "Explore the contest demo" }).click();
+  await expect(page.getByRole("heading", { name: "Contest demo" })).toBeVisible();
+  const demo = await page.request.get("/demo");
+  const nonce = demo.headers()["content-security-policy"].match(/'nonce-([^']+)'/)?.[1];
+  expect(nonce).toBeTruthy();
+  expect(response?.headers()["content-security-policy"]).not.toContain(`nonce-${nonce}'`);
+  expect(await demo.text()).toContain(`nonce="${nonce}"`);
+  expect(demo.headers()["cache-control"]).toContain("no-store");
+  expect(requested.some((url) => /mediapipe|\.wasm|\/models\//i.test(url))).toBe(false);
+});
+
+test("the launcher starts, switches and signs out of a synthetic workspace", async ({ page }) => {
+  await page.goto("/demo");
+  await expect(page.getByText("Synthetic profiles only.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Start demo workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Playing as Guardian" })).toBeVisible();
+  await page.getByRole("button", { name: "PT teacher" }).click();
+  await expect(page.getByRole("heading", { name: "Playing as PT teacher" })).toBeVisible();
+  await page.getByRole("button", { name: "Academy scout" }).click();
+  await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();
+  const session = await page.request.get("/api/auth/get-session");
+  expect(session.headers()["cache-control"]).toContain("no-store");
+  expect(Object.keys((await session.json()).data).sort()).toEqual(["csrfToken", "expiresAt", "persona", "workspaceId"]);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out of demo" }).click();
+  await expect(page.getByRole("button", { name: "Start demo workspace" })).toBeVisible();
+});

@@ -14,8 +14,8 @@ Model labels are recorded as supplied for this build log. The commit SHAs identi
 | Stage | Status | Model and rationale | Capabilities and artifacts | Verification |
 |---|---|---|---|---|
 | 1. Understand | Approved | GPT-6.2 Sol (High) — domain benchmarks, anti-fraud design and DPDP child privacy have high architectural impact. | Primary-source research and the project `security-best-practices` skill, including the browser JavaScript, React and Next.js security references. Artifacts are [Stage 1 Understand](STAGE_1_UNDERSTAND.md) and this evidence pack. | Owner approved synthetic-only public demo, U-19 coverage, offline/retest/appeal tiers and the no-LLM stack. Stage 2 records the changed decisions. Field results, legal clearance, free-tier operations and implementation controls remain unverified. |
-| 2. Plan | Documented · approval pending | GPT-6.2 Sol (High) — auth, offline evidence, data model and trust decisions govern multiple implementation stages. | Referenced `next-best-practices`, `security-best-practices`, `better-auth-best-practices`, `frontend-design`, `tailwind-design-system`, `code-simplification`, `vitest`, and `playwright-best-practices`. Delivered [Stage 2 Plan](STAGE_2_PLAN.md), [AGENTS.md](../AGENTS.md) and this update. | Docs-only scope and links verified. Stack interfaces checked against official docs. No runtime, field or deployment verification at this stage. Artifact SHA recorded below after commit. |
-| 3. Build | Pending | — | — | — |
+| 2. Plan | Approved | GPT-6.2 Sol (High) — auth, offline evidence, data model and trust decisions govern multiple implementation stages. | Referenced `next-best-practices`, `security-best-practices`, `better-auth-best-practices`, `frontend-design`, `tailwind-design-system`, `code-simplification`, `vitest`, and `playwright-best-practices`. Delivered [Stage 2 Plan](STAGE_2_PLAN.md), [AGENTS.md](../AGENTS.md) and this update. | Owner approved 24-hour workspaces, shared U-19 anchors, trust tiers and the online/offline CSP split. Artifact SHA recorded below. |
+| 3. Build | 3A implemented and reviewed | GPT-6.2 Sol (High) — workspace isolation, auth and migration decisions establish the security boundary for feature work. | All eight project skills applied. Next.js foundation, synthetic workspace/persona routes, [Drizzle migration](../drizzle/0000_foundation.sql), landing, demo and the Stage 3A test suites. | Local SQLite migration and Better Auth field parity, auth isolation/expiry, session rotation, quotas, strict request rejection and Chromium smoke tests. PR #1 review recorded below. Stages 3B and 3C remain pending. |
 | 4. Test | Pending | — | — | — |
 | 5. Review | Pending | — | — | — |
 | 6. Document | Pending | — | — | — |
@@ -29,3 +29,26 @@ Stage 1 artifact commit `19a181dac4086116bbe8e4bbb9911efbe048d37d` records both 
 ## Stage 2 provenance
 
 Stage 2 artifact commit `f530309795eed2ccb546e6db60bf9de8bd196916` records the plan, engineering rules and evidence update. This follow-up records its stable SHA.
+
+## Stage 3A verification
+
+Skills used: `next-best-practices`, `security-best-practices`, `better-auth-best-practices`, `tailwind-design-system`, `frontend-design`, `code-simplification`, `vitest`, and `playwright-best-practices`.
+
+Local setup requires Node.js 22+ and npm. Run `npm ci` and `npm run dev` for the dev server. The setup migrates a local ignored SQLite file and generates an ignored local auth secret when one is absent. Install Chromium with `npx playwright install chromium` before running the browser suite. The browser tests run against a production build on a separate disposable synthetic database.
+
+The pinned Better Auth schema generator was compared with the SQLite migration's physical auth columns, including the database-backed auth rate-limit table. Integration tests verified that a second workspace cannot be selected by the first, that a CSRF token from another workspace is rejected and that only one concurrent persona switch can rotate a session. The demo has no public signup or password endpoint. Seeded persona credentials are generated server-side and only password hashes are stored. No capture, queue, MediaPipe, Scout Radar or trial invite workflow is exposed in this stage.
+
+Passed locally: lint, typecheck, Vitest unit (2 tests), Vitest integration (4 tests), Playwright Chromium (2 tests), and the production build. Drizzle regeneration reported no schema changes. The clean install used the committed npm lockfile.
+
+The local test stack uses Next.js Webpack because Turbopack's junction creation is blocked in the Windows sandbox. Dependency audit reported zero known vulnerabilities after the lockfile refresh and the targeted Drizzle Kit loader override. Turso compatibility is configured through LibSQL and environment variables. Hosted connectivity, provider eligibility and quotas remain unverified.
+
+### PR #1 review — 2 December 2026
+
+GitHub Codex acknowledged the fresh manual request and completed code review of `6b622af` with zero findings and no inline threads. The local security review covered `main..codex/build-foundation-auth` using `security-best-practices`, `better-auth-best-practices` and `next-best-practices`. [PR #1](https://github.com/Mannnishh/scoutbharat/pull/1) · [Codex review summary](https://github.com/Mannnishh/scoutbharat/pull/1#issuecomment-7340676273)
+
+| Finding | Resolution |
+|---|---|
+| PR1-01 · Better Auth error logging could include raw database parameters on failure. | Disabled raw library logging and made database-backed session checks explicit by disabling the cookie cache. |
+| PR1-02 · Rate-limit keys could collide if one scope was reused with different window lengths. | Added the window duration to the HMAC key. The guarded SQLite upsert remains atomic. The regression test covers both concurrency and independent windows. |
+
+Local verification checked workspace-derived authorization, stale session rejection, exact Origin and session-bound CSRF checks, and the synthetic-only session projection. The browser suite verified per-response CSP nonce binding and no-store headers on demo HTML and session JSON. The tracked-path and targeted secret-pattern scans found no committed local database, private key, live environment file or matching credential. All six required commands passed on the locally hardened revision. The GitHub review above applies to the original PR head.
