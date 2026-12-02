@@ -16,6 +16,7 @@ export const authModelOptions = {
     modelName: "sessions",
     expiresIn: 24 * 60 * 60,
     disableSessionRefresh: true,
+    cookieCache: { enabled: false },
   },
   account: { modelName: "accounts", accountLinking: { enabled: false } },
   verification: { modelName: "verifications" },

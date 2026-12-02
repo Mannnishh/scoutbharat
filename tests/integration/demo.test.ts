@@ -125,5 +125,6 @@ describe("synthetic workspace foundation", () => {
       if (reply.status === "rejected") expect(reply.reason).toMatchObject({ status: 429, retryAfter: 60 });
     }
     await expect(consumeLimit("test:race", 3, 60_000, now + 60_000)).resolves.toBeUndefined();
+    await expect(consumeLimit("test:race", 3, 120_000, now)).resolves.toBeUndefined();
   });
 });

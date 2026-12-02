@@ -11,6 +11,8 @@ function createAuth() {
   return betterAuth({
     ...authModelOptions,
     appName: "ScoutBharat",
+    // Adapter failures can include SQL parameters such as a session token.
+    logger: { disabled: true },
     baseURL: origin,
     secret: authSecret(),
     database: drizzleAdapter(getDb(), {

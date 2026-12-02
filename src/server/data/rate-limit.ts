@@ -16,7 +16,7 @@ export function networkScope(headers: Headers) {
 export async function consumeLimit(scope: string, maximum: number, windowMs: number, now = Date.now()) {
   const windowStart = Math.floor(now / windowMs) * windowMs;
   const expiresAt = windowStart + windowMs;
-  const key = createHmac("sha256", authSecret()).update(JSON.stringify(["rate", scope, windowStart])).digest("hex");
+  const key = createHmac("sha256", authSecret()).update(JSON.stringify(["rate", scope, windowMs, windowStart])).digest("hex");
   const [entry] = await getDb().insert(apiRateLimits).values({ key, windowStart, expiresAt, count: 1 })
     .onConflictDoUpdate({
       target: apiRateLimits.key,

@@ -15,6 +15,12 @@ test("landing links to the synthetic demo with secure headers and no model reque
   expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(360);
   await page.getByRole("link", { name: "Explore the contest demo" }).click();
   await expect(page.getByRole("heading", { name: "Contest demo" })).toBeVisible();
+  const demo = await page.request.get("/demo");
+  const nonce = demo.headers()["content-security-policy"].match(/'nonce-([^']+)'/)?.[1];
+  expect(nonce).toBeTruthy();
+  expect(response?.headers()["content-security-policy"]).not.toContain(`nonce-${nonce}'`);
+  expect(await demo.text()).toContain(`nonce="${nonce}"`);
+  expect(demo.headers()["cache-control"]).toContain("no-store");
   expect(requested.some((url) => /mediapipe|\.wasm|\/models\//i.test(url))).toBe(false);
 });
 
@@ -27,6 +33,9 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
   await expect(page.getByRole("heading", { name: "Playing as PT teacher" })).toBeVisible();
   await page.getByRole("button", { name: "Academy scout" }).click();
   await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();
+  const session = await page.request.get("/api/auth/get-session");
+  expect(session.headers()["cache-control"]).toContain("no-store");
+  expect(Object.keys((await session.json()).data).sort()).toEqual(["csrfToken", "expiresAt", "persona", "workspaceId"]);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();
   await page.getByRole("button", { name: "Sign out of demo" }).click();
