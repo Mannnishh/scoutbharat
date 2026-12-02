@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
-import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import type { z, ZodError } from "zod";
 import { gestureCodes, type BenchmarkCommand, type consentCommand } from "@/contracts/benchmarks";
 import { auditLogs, captureChallenges, drillBenchmarks, guardianConsents, mutationReceipts, playerProfiles, workspaces } from "@/db/schema";
@@ -187,9 +187,12 @@ export async function submitBenchmark(actor: Actor, profileId: string, mutationI
       }
       const now = Date.now();
       if (command.supersedesId) {
+        const eligibleTiers = command.captureMode === "online"
+          ? (["flagged_retest", "offline_queued"] as const)
+          : (["flagged_retest"] as const);
         const [target] = await tx.select({ id: drillBenchmarks.id }).from(drillBenchmarks).where(and(
           eq(drillBenchmarks.id, command.supersedesId), eq(drillBenchmarks.profileId, profileId),
-          eq(drillBenchmarks.drill, command.drill), eq(drillBenchmarks.tier, "flagged_retest")));
+          eq(drillBenchmarks.drill, command.drill), inArray(drillBenchmarks.tier, eligibleTiers)));
         if (!target) throw new HttpError(404, "benchmark_unavailable");
         const [replacement] = await tx.select({ id: drillBenchmarks.id }).from(drillBenchmarks)
           .where(eq(drillBenchmarks.supersedesId, target.id));

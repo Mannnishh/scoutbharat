@@ -12,7 +12,7 @@ import { POST as consent } from "@/app/api/v1/players/[id]/consent/route";
 import { POST as challenge } from "@/app/api/v1/players/[id]/challenges/route";
 import { POST as benchmark } from "@/app/api/v1/players/[id]/benchmarks/route";
 import { openDatabase } from "@/db/connection";
-import { auditLogs, captureChallenges, playerProfiles, users, workspaces } from "@/db/schema";
+import { auditLogs, captureChallenges, drillBenchmarks, playerProfiles, users, workspaces } from "@/db/schema";
 import { authModelOptions } from "@/server/auth/options";
 import { closeDatabase, getDb } from "@/server/data/db";
 import { consumeLimit } from "@/server/data/rate-limit";
@@ -127,6 +127,34 @@ describe("capture API", () => {
     expect((await consent(post(path, '{"action":"unshare","expectedVersion":2}', guardianHeaders), route)).status).toBe(200);
     const scoutAgain = await switchPersona(post("/api/v1/demo/persona", '{"persona":"scout"}', guardianHeaders));
     expect((await passport(authRequest(path, cookieOf(scoutAgain)), route)).status).toBe(404);
+  });
+
+  it("links a connected retake to an offline attempt without changing the original evidence", async () => {
+    const { path, headers, route } = await captureFixture();
+    const submit = (body: object) => benchmark(post(path, JSON.stringify(body),
+      { ...headers, "idempotency-key": randomUUID() }), route);
+    const original = await submit(offlineBody);
+    expect(original.status).toBe(201);
+    const { id } = (await original.json()).data;
+    expect((await submit({ ...offlineBody, supersedesId: id })).status).toBe(404);
+
+    async function connectedRetake() {
+      const response = await challenge(post(path, '{"drill":"sprint20","protocolVersion":"contest-v1"}', headers), route);
+      expect(response.status).toBe(201);
+      const { data: grant } = await response.json();
+      return submit({ ...offlineBody, captureMode: "online", challengeId: grant.id, nonce: grant.nonce, supersedesId: id });
+    }
+    const retake = await connectedRetake();
+    expect(retake.status).toBe(201);
+    const { data } = await retake.json();
+    expect(data.tier).toBe("review_ready");
+    const [replaced] = await getDb().select({ tier: drillBenchmarks.tier }).from(drillBenchmarks)
+      .where(eq(drillBenchmarks.id, id));
+    const [replacement] = await getDb().select({ supersedesId: drillBenchmarks.supersedesId }).from(drillBenchmarks)
+      .where(eq(drillBenchmarks.id, data.id));
+    expect(replaced.tier).toBe("offline_queued");
+    expect(replacement.supersedesId).toBe(id);
+    expect((await connectedRetake()).status).toBe(409);
   });
 });
 
