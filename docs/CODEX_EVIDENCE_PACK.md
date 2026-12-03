@@ -74,3 +74,14 @@ Model **GPT-6.2 Sol (High)**. Used `next-best-practices`, `security-best-practic
 - Added school, squad and solo endorsements, private quorum votes, invitation state transitions and independent appeals. Added [the SQL migration](../drizzle/0001_trial_workflows.sql) for the private school assignment field. Votes and claims do not affect percentile computation.
 - The local audit checked consent and workspace expiry on writes, same-academy invite access, signed cursors, CSRF, private vote responses, and distinct reviewer identities. Chromium exposed stale Next.js route payloads after a persona change. Auth transitions now discard those payloads by navigating to a fresh document and clearing the scoped outbox. The admin endpoints require `SCOUTBHARAT_LOCAL_ADMIN=1`, a local SQLite database, loopback origin, dev/test runtime and an existing verified reviewer session. The public contest personas have no reviewer login.
 - Verified with lint, typecheck, 25 unit tests, 13 SQLite integration tests, 5 Chromium tests, the standalone production build, and npm audit. Hosted Turso and non-Chromium print behavior remain unverified.
+
+### PR #3 review — 3 December 2026
+
+GitHub Codex reviewed `142886f` and raised two P1 findings in the local admin workflow. [Original review](https://github.com/Mannnishh/scoutbharat/pull/3#pullrequestreview-6165262659)
+
+| Finding | Resolution |
+|---|---|
+| Exclude the original adjudicator from appeal review. [Finding](https://github.com/Mannnishh/scoutbharat/pull/3#discussion_r4781203922) | Appeals identify the current decision through its audit event. The decision author cannot begin or resolve the related appeal. |
+| Bind restoration authority to the current disputed decision. [Finding](https://github.com/Mannnishh/scoutbharat/pull/3#discussion_r4781203928) | Restoration atomically consumes an upheld appeal for the current decision only. The [migration](../drizzle/0002_bind_appeal_decisions.sql) recovers prior administrative decisions from their scoped audit events. |
+
+SQLite integration tests cover both findings for benchmark flags and endorsement suspensions. A separate reviewer can uphold and apply a current appeal. A later dispute requires a new appeal.

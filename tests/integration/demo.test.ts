@@ -433,4 +433,62 @@ describe("scout and trust workflows", () => {
       vi.stubEnv("VERCEL", "");
     }
   }, 15_000);
+
+  it.each(["benchmark", "endorsement"] as const)("binds a %s appeal to one decision and excludes its adjudicator", async (kind) => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const isBenchmark = kind === "benchmark";
+    const { profile, benchmark } = await playerIn(workspaceId, isBenchmark ? "MN" : "KL");
+    const [endorsement] = await getDb().select().from(endorsements)
+      .where(and(eq(endorsements.profileId, profile.id), eq(endorsements.state, "active")));
+    const targetId = isBenchmark ? benchmark.id : endorsement.id;
+    const [scout] = await getDb().select().from(users)
+      .where(and(eq(users.workspaceId, workspaceId), eq(users.role, "verified_scout")));
+    if (!scout.academyId) throw new Error("Expected a seeded academy.");
+    const adjudicator = await privilegedFixture(workspaceId, "admin");
+    const reviewer = await privilegedFixture(workspaceId, "admin");
+    const decide = (as: TestHeaders, body: object) => (isBenchmark ? adminBenchmark : adminEndorsement)(
+      endpoint(`/api/v1/admin/${kind}s/${targetId}`, as, "PATCH", body), idParams(targetId));
+    const appealTransition = (id: string, as: TestHeaders, body: object) =>
+      appealPatch(endpoint(`/api/v1/appeals/${id}`, as, "PATCH", body), idParams(id));
+    const dispute = async () => {
+      const inviteId = randomUUID();
+      const now = Date.now();
+      await getDb().insert(trialInvites).values({ id: inviteId, profileId: profile.id, academyId: scout.academyId!,
+        scoutUserId: scout.id, status: "completed", venueCode: "district_ground", slotAt: now - 86_400_000,
+        expiresAt: now - 86_400_000, outcomeCode: "attended", discrepancyCode: "evidence_mismatch", createdAt: now, updatedAt: now });
+      expect((await decide(adjudicator.headers, { action: isBenchmark ? "flag" : "suspend",
+        reason: "corroborated_discrepancy", inviteId })).status).toBe(200);
+    };
+    const open = async (): Promise<string> => {
+      const result = await appeal(endpoint("/api/v1/appeals", headers, "POST", { profileId: profile.id,
+        ...(isBenchmark ? { benchmarkId: targetId } : { endorsementId: targetId }), reason: "capture_quality" }));
+      expect(result.status).toBe(201);
+      return (await result.json()).data.id;
+    };
+    const restore = (appealId: string) => decide(reviewer.headers, { action: isBenchmark ? "restore" : "reinstate",
+      reason: "appeal_decision", appealId });
+    const review = async (id: string) => {
+      expect((await appealTransition(id, adjudicator.headers, { action: "begin" })).status).toBe(403);
+      expect((await appealTransition(id, reviewer.headers, { action: "begin" })).status).toBe(200);
+      expect((await appealTransition(id, reviewer.headers, { action: "uphold", resolution: "restore_verdict" })).status).toBe(200);
+    };
+
+    vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "1");
+    try {
+      await dispute();
+      const first = await open();
+      await review(first);
+      const restored = await restore(first);
+      expect(restored.status).toBe(200);
+      if (isBenchmark) expect((await restored.json()).data.tier).toBe(benchmark.tier);
+
+      await dispute();
+      expect((await restore(first)).status).toBe(404);
+      const second = await open();
+      await review(second);
+      expect((await restore(second)).status).toBe(200);
+    } finally {
+      vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "");
+    }
+  }, 20_000);
 });

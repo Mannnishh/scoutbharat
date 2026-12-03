@@ -88,6 +88,7 @@ export const drillBenchmarks = sqliteTable("drill_benchmarks", {
   summaryJson: text("summary_json", { mode: "json" }).$type<Record<string, number | string | null>>().notNull(),
   createdAt: integer("created_at").notNull(),
   reviewedAt: integer("reviewed_at"),
+  disputedDecisionId: text("disputed_decision_id"),
 }, (t) => [
   uniqueIndex("benchmark_mutation").on(t.actorUserId, t.mutationId),
   index("benchmark_profile_drill_created").on(t.profileId, t.drill, t.createdAt),
@@ -112,6 +113,7 @@ export const endorsements = sqliteTable("endorsements", {
   gradeConsistency: text("grade_consistency", { enum: ["match", "mismatch", "unavailable"] }),
   createdAt: integer("created_at").notNull(),
   decidedAt: integer("decided_at"),
+  disputedDecisionId: text("disputed_decision_id"),
 }, (t) => [
   index("endorsement_profile").on(t.profileId),
   uniqueIndex("endorsement_active_school").on(t.profileId, t.claimCode, t.benchmarkId, t.attesterUserId)
@@ -176,6 +178,8 @@ export const appeals = sqliteTable("appeals", {
   resolutionCode: text("resolution_code"),
   createdAt: integer("created_at").notNull(),
   resolvedAt: integer("resolved_at"),
+  disputedDecisionId: text("disputed_decision_id"),
+  restorationAppliedAt: integer("restoration_applied_at"),
 }, (t) => [
   uniqueIndex("appeal_active_benchmark").on(t.benchmarkId).where(sql`${t.status} IN ('open','in_review')`),
   uniqueIndex("appeal_active_endorsement").on(t.endorsementId).where(sql`${t.status} IN ('open','in_review')`),

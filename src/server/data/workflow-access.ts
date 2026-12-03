@@ -57,10 +57,12 @@ export async function scopedProfile(db: Reader, actor: WorkflowActor, profileId:
 
 export async function workflowAudit(db: Writer, actor: WorkflowActor, requestId: string,
   eventCode: string, targetKind: string, targetId: string | null, outcomeCode: string) {
+  const id = randomUUID();
   await db.insert(auditLogs).values({
-    id: randomUUID(), workspaceId: actor.workspaceId, actorUserId: actor.userId,
+    id, workspaceId: actor.workspaceId, actorUserId: actor.userId,
     requestId, eventCode, targetKind, targetId, outcomeCode, createdAt: Date.now(),
   });
+  return id;
 }
 
 export function queryInput<T>(schema: ZodType<T>, url: URL) {
