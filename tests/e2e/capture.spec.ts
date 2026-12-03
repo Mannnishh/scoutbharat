@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./observed-test";
 
 async function startCapture(page: Page) {
   await page.goto("/demo");
@@ -27,7 +28,7 @@ test("connected synthetic capture yields a review-ready result and accessible ra
   await expectFits(page, 320);
 });
 
-test("offline shell survives reload and foreground sync retains offline confidence at 360px", async ({ page, context }) => {
+test("offline reload preserves confidence on reconnect and pauses later sync after consent withdrawal", async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await startCapture(page);
   const passport = await page.getByRole("link", { name: "Open synthetic passport" }).getAttribute("href");
@@ -53,4 +54,30 @@ test("offline shell survives reload and foreground sync retains offline confiden
   await page.goto(passport!);
   await expect(page.getByRole("row", { name: /20 m sprint P70 offline_queued/ })).toBeVisible();
   await expectFits(page, 360);
+
+  await page.getByRole("link", { name: "Capture another drill" }).click();
+  await expect(page.getByText("Offline capture ready on this device.")).toBeVisible();
+  const session = await (await page.request.get("/api/auth/get-session")).json();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Offline capture" })).toBeVisible();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Show practice gestures" }).click();
+  await page.getByRole("button", { name: "Save synthetic attempt" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved on this device · offline_queued");
+  // The API client shares the guardian cookie but is outside the page's offline emulation.
+  const apiPath = passport!.replace("/passports/", "/api/v1/players/");
+  const revoked = await page.request.post(`${apiPath}/consent`, {
+    headers: { origin: baseURL!, "x-csrf-token": session.data.csrfToken },
+    data: { action: "withdraw", expectedVersion: 1 },
+  });
+  expect(revoked.status()).toBe(200);
+  const denied = page.waitForResponse((response) => response.request().method() === "POST"
+    && response.url().endsWith("/benchmarks") && response.status() === 403);
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Sync now" }).click();
+  await denied;
+  await expect(page.getByRole("status")).toHaveText("Sync paused. Capture consent changed.");
+  await page.goto("/capture");
+  await expect(page.getByText("Capture consent was withdrawn.")).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./observed-test";
 
 test("landing links to the synthetic demo with secure headers and no model requests", async ({ page }) => {
   const requested: string[] = [];
@@ -15,6 +15,12 @@ test("landing links to the synthetic demo with secure headers and no model reque
   expect(response?.headers()["permissions-policy"]).toContain("camera=()");
   await expect(page.getByRole("heading", { name: "Every ground has talent." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Initial Synthetic Calibration References" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Explore the contest demo" })).toBeFocused();
   expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(360);
   expect((await Promise.all(transfers)).reduce((total, bytes) => total + bytes, 0)).toBeLessThanOrEqual(250 * 1024);
   await page.getByRole("link", { name: "Explore the contest demo" }).click();

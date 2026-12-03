@@ -15,8 +15,8 @@ Model labels are recorded as supplied for this build log. The commit SHAs identi
 |---|---|---|---|---|
 | 1. Understand | Approved | GPT-6.2 Sol (High) — domain benchmarks, anti-fraud design and DPDP child privacy have high architectural impact. | Primary-source research and the project `security-best-practices` skill, including the browser JavaScript, React and Next.js security references. Artifacts are [Stage 1 Understand](STAGE_1_UNDERSTAND.md) and this evidence pack. | Owner approved synthetic-only public demo, U-19 coverage, offline/retest/appeal tiers and the no-LLM stack. Stage 2 records the changed decisions. Field results, legal clearance, free-tier operations and implementation controls remain unverified. |
 | 2. Plan | Approved | GPT-6.2 Sol (High) — auth, offline evidence, data model and trust decisions govern multiple implementation stages. | Referenced `next-best-practices`, `security-best-practices`, `better-auth-best-practices`, `frontend-design`, `tailwind-design-system`, `code-simplification`, `vitest`, and `playwright-best-practices`. Delivered [Stage 2 Plan](STAGE_2_PLAN.md), [AGENTS.md](../AGENTS.md) and this update. | Owner approved 24-hour workspaces, shared U-19 anchors, trust tiers and the online/offline CSP split. Artifact SHA recorded below. |
-| 3. Build | 3A and 3B merged · 3C implemented for review | GPT-6.2 Sol (High) — workspace isolation, capture integrity and independent trust decisions govern scout visibility. | Next.js foundation, synthetic auth, benchmark and trust engines, offline capture, Scout Radar, printable dossiers and trial workflows. | Stage-specific verification recorded below. |
-| 4. Test | Pending | — | — | — |
+| 3. Build | 3A–3C merged | GPT-6.2 Sol (High) — workspace isolation, capture integrity and independent trust decisions govern scout visibility. | Next.js foundation, synthetic auth, benchmark and trust engines, offline capture, Scout Radar, printable dossiers and trial workflows. | Stage-specific verification recorded below. |
+| 4. Test | Approved | GPT-6.2 Sol (Medium) — system contracts and core logic are settled. This stage expands deterministic coverage against the approved release matrix. | `vitest`, `playwright-best-practices`, `security-best-practices`. See the [Stage 4 test matrix](STAGE_4_TEST_MATRIX.md). | Local SQLite and Chromium. Browser and deployment gaps are recorded in the matrix. |
 | 5. Review | Pending | — | — | — |
 | 6. Document | Pending | — | — | — |
 | 7. Ship | Pending | — | — | — |
@@ -93,3 +93,13 @@ The review on `5f8ac36` raised one P2 finding. An upheld appeal could leave an a
 The final `@codex review` completed on `ad8185b0f3b4925aced858d78924507425840f2e` with zero findings. All four earlier threads were resolved. The evidence update is the only change after the reviewed commit. [Final review request](https://github.com/Mannnishh/scoutbharat/pull/3#issuecomment-7372672690) · [Final review receipt](https://github.com/Mannnishh/scoutbharat/pull/3#issuecomment-7372721723) · [Review summary](https://github.com/Mannnishh/scoutbharat/pull/3#issuecomment-7370795420)
 
 Verification passed on the reviewed code with a clean lockfile install, lint, typecheck, 25 unit tests, 19 SQLite integration tests, 5 Chromium tests and the production build. The npm audit reported zero vulnerabilities. In-memory SQLite checks also verified both migrations' backfills against scoped legacy audit history.
+
+### Stage 4 · Contest regression and offline E2E
+
+Model recorded as **GPT-6.2 Sol (Medium)**. The approved system contracts and core logic are settled. Stage 4 expands deterministic verification with `vitest`, `playwright-best-practices` and `security-best-practices`.
+
+The [release matrix](STAGE_4_TEST_MATRIX.md) maps coverage to the Stage 2 checks and records device, browser, accessibility and hosting gaps. The test suite exposed a skip-link focus bug. The sole application change makes the main landmark focusable through that link.
+
+Verified with a clean lockfile install, lint, typecheck, **60 unit tests**, **23 SQLite integration tests**, **5 Chromium tests** and the standalone production build. The npm audit reported zero vulnerabilities.
+
+GitHub Codex completed its review of `8d1b2e4b925cb35249d4cc2394d324a4371e0636` with zero findings and zero unresolved findings. The evidence pack is the only file changed after that review. [Review request](https://github.com/Mannnishh/scoutbharat/pull/4#issuecomment-7373177144) · [Review receipt](https://github.com/Mannnishh/scoutbharat/pull/4#issuecomment-7373216978) · [Review summary](https://github.com/Mannnishh/scoutbharat/pull/4#issuecomment-7373183062)
