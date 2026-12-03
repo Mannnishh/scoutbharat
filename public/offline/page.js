@@ -1,5 +1,6 @@
 import { fixtureQuality, localGestures, measurements } from "./fixtures.js";
 import { queueCapture, readContext, syncOutbox } from "./store.js";
+import { buildDossier, engineVersion } from "./dossier-engine.js";
 
 const status = document.querySelector("#status");
 const setup = document.querySelector("#setup-ready");
@@ -9,6 +10,15 @@ const gestures = document.querySelector("#gestures");
 const drill = document.querySelector("#drill");
 let promptFor;
 let syncing = false;
+
+const dossier = buildDossier({ engineVersion, referenceVersion: "initial-synthetic-v1", bracket: "U-15", position: "MID",
+  drills: { sprint20: { percentile: 70, tier: "offline_queued" }, illinois: null, wall_pass: null } });
+const labels = { sprint20: "20 m sprint", illinois: "Illinois agility shuttle", wall_pass: "Wall-pass first touch" };
+for (const observation of dossier.observations) {
+  const row = document.createElement("li");
+  row.textContent = `${labels[observation.drill]} · ${observation.label}`;
+  document.querySelector("#dossier-observations").append(row);
+}
 
 function resetPrompt() {
   promptFor = undefined;

@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { getSchema } from "better-auth/db";
+import { hashPassword } from "better-auth/crypto";
 import { and, count, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -12,12 +13,24 @@ import { POST as consent } from "@/app/api/v1/players/[id]/consent/route";
 import { POST as challenge } from "@/app/api/v1/players/[id]/challenges/route";
 import { POST as benchmark } from "@/app/api/v1/players/[id]/benchmarks/route";
 import { openDatabase } from "@/db/connection";
-import { auditLogs, captureChallenges, drillBenchmarks, playerProfiles, users, workspaces } from "@/db/schema";
+import { accounts, academies, auditLogs, captureChallenges, drillBenchmarks, endorsements, playerProfiles,
+  squads, trialInvites, users, workspaces } from "@/db/schema";
 import { authModelOptions } from "@/server/auth/options";
 import { closeDatabase, getDb } from "@/server/data/db";
 import { consumeLimit } from "@/server/data/rate-limit";
 import { provisionDemo } from "@/server/data/demo";
 import { fixtureQuality } from "../../public/offline/fixtures.js";
+import { getAuth } from "@/server/auth/auth";
+import { resolveWorkspaceIdentity } from "@/server/auth/demo-session";
+import { POST as endorse } from "@/app/api/v1/players/[id]/endorsements/route";
+import { POST as vote } from "@/app/api/v1/endorsements/[id]/confirmations/route";
+import { GET as scoutList } from "@/app/api/v1/scout/players/route";
+import { GET as inviteList, POST as invite } from "@/app/api/v1/trial-invites/route";
+import { PATCH as invitePatch } from "@/app/api/v1/trial-invites/[id]/route";
+import { POST as appeal } from "@/app/api/v1/appeals/route";
+import { PATCH as appealPatch } from "@/app/api/v1/appeals/[id]/route";
+import { PATCH as adminBenchmark } from "@/app/api/v1/admin/benchmarks/[id]/route";
+import { PATCH as adminEndorsement } from "@/app/api/v1/admin/endorsements/[id]/route";
 
 const origin = "http://127.0.0.1:3219";
 const file = `scoutbharat-integration-${randomUUID()}.db`;
@@ -35,7 +48,7 @@ beforeAll(async () => {
 async function captureFixture() {
   const { response, projection } = await provisionDemo(randomUUID());
   const [profile] = await getDb().select({ id: playerProfiles.id }).from(playerProfiles)
-    .where(eq(playerProfiles.workspaceId, projection.workspaceId));
+    .where(and(eq(playerProfiles.workspaceId, projection.workspaceId), eq(playerProfiles.initials, "A.K.")));
   const path = `/api/v1/players/${profile.id}`;
   const headers = { cookie: cookieOf(response), "x-csrf-token": projection.csrfToken };
   const route = { params: Promise.resolve({ id: profile.id }) };
@@ -231,7 +244,8 @@ describe("synthetic workspace foundation", () => {
     const newCookie = cookieOf(winner);
     expect((await (await authGet(authRequest("/api/auth/get-session", cookieA))).json()).data).toBeNull();
     expect((await (await authGet(authRequest("/api/auth/get-session", cookieB))).json()).data.workspaceId).toBe(b.workspaceId);
-    const [members] = await getDb().select({ total: count() }).from(users).where(eq(users.workspaceId, a.workspaceId));
+    const [members] = await getDb().select({ total: count() }).from(users)
+      .innerJoin(accounts, eq(accounts.userId, users.id)).where(eq(users.workspaceId, a.workspaceId));
     expect(members.total).toBe(3);
     const [rotation] = await getDb().select({ total: count() }).from(auditLogs)
       .where(and(eq(auditLogs.eventCode, "demo.persona_switched"), eq(auditLogs.workspaceId, a.workspaceId)));
@@ -259,4 +273,164 @@ describe("synthetic workspace foundation", () => {
     await expect(consumeLimit("test:race", 3, 60_000, now + 60_000)).resolves.toBeUndefined();
     await expect(consumeLimit("test:race", 3, 120_000, now)).resolves.toBeUndefined();
   });
+});
+
+const idParams = (id: string) => ({ params: Promise.resolve({ id }) });
+const endpoint = (path: string, headers: Record<string, string>, method = "GET", body?: object) => new Request(origin + path, {
+  method, headers: { origin, "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body),
+});
+type TestHeaders = { cookie: string; "x-csrf-token": string };
+
+async function switchTestPersona(headers: TestHeaders, persona: string): Promise<TestHeaders> {
+  const response = await switchPersona(endpoint("/api/v1/demo/persona", headers, "POST", { persona }));
+  expect(response.status).toBe(200);
+  return { cookie: cookieOf(response), "x-csrf-token": (await response.json()).data.csrfToken };
+}
+
+async function workspaceFixture() {
+  const { response, projection } = await provisionDemo(randomUUID());
+  const headers = { cookie: cookieOf(response), "x-csrf-token": projection.csrfToken };
+  return { workspaceId: projection.workspaceId, headers };
+}
+
+async function playerIn(workspaceId: string, state: string) {
+  const [profile] = await getDb().select().from(playerProfiles)
+    .where(and(eq(playerProfiles.workspaceId, workspaceId), eq(playerProfiles.stateCode, state)));
+  const [benchmark] = await getDb().select().from(drillBenchmarks).where(eq(drillBenchmarks.profileId, profile.id));
+  return { profile, benchmark };
+}
+
+async function fixtureLogin(userId: string, email: string, password: string, hash: string): Promise<TestHeaders> {
+  const now = new Date();
+  await getDb().insert(accounts).values({ id: randomUUID(), userId, accountId: userId, providerId: "credential",
+    password: hash, createdAt: now, updatedAt: now });
+  const response = await getAuth().api.signInEmail({ body: { email, password }, headers: new Headers({ origin }), asResponse: true });
+  const cookie = cookieOf(response);
+  const actor = await resolveWorkspaceIdentity(new Headers({ cookie }));
+  if (!actor) throw new Error("Expected fixture session.");
+  return { cookie, "x-csrf-token": actor.csrfToken };
+}
+
+async function privilegedFixture(workspaceId: string, role: "admin" | "verified_scout", academyId?: string) {
+  const id = randomUUID();
+  const email = `${id}@scoutbharat.invalid`;
+  const createdAt = new Date();
+  await getDb().insert(users).values({ id, email, role, workspaceId, academyId, name: "Synthetic reviewer",
+    emailVerified: true, verificationState: "verified", createdAt, updatedAt: createdAt, verifiedAt: createdAt });
+  const password = randomBytes(28).toString("hex");
+  return { id, headers: await fixtureLogin(id, email, password, await hashPassword(password)) };
+}
+
+describe("scout and trust workflows", () => {
+  it("scopes all three trust pathways and activates squad evidence at 12 votes with eight affirmatives", async () => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const { profile, benchmark } = await playerIn(workspaceId, "MN");
+    const path = `/api/v1/players/${profile.id}/endorsements`;
+    const create = (as: TestHeaders, body: object) => endorse(endpoint(path, as, "POST", body), idParams(profile.id));
+    expect((await create(headers, { pathway: "solo", benchmarkId: benchmark.id })).status).toBe(201);
+    const teacher = await switchTestPersona(headers, "teacher");
+    expect((await create(teacher, { pathway: "school", benchmarkId: benchmark.id, gradeConsistency: "match" })).status).toBe(201);
+    const goa = await playerIn(workspaceId, "GA");
+    expect((await endorse(endpoint(path, teacher, "POST", { pathway: "school", benchmarkId: goa.benchmark.id, gradeConsistency: "match" }),
+      idParams(goa.profile.id))).status).toBe(404);
+    const [squad] = await getDb().select().from(squads).where(eq(squads.workspaceId, workspaceId));
+    const created = await create(teacher, { pathway: "squad", squadId: squad.id, benchmarkId: benchmark.id });
+    expect(created.status).toBe(201);
+    const { data } = await created.json();
+    expect(data.state).toBe("pending");
+    const guardian = await switchTestPersona(teacher, "guardian");
+    const votePath = `/api/v1/endorsements/${data.id}/confirmations`;
+    expect((await vote(endpoint(votePath, guardian, "POST", { voterProfileId: profile.id, decision: "affirm" }), idParams(data.id))).status).toBe(404);
+    const voters = await getDb().select({ id: playerProfiles.id, userId: users.id, email: users.email })
+      .from(playerProfiles).innerJoin(users, eq(users.id, playerProfiles.guardianUserId))
+      .where(and(eq(playerProfiles.workspaceId, workspaceId), eq(users.name, "Synthetic roster guardian")));
+    const password = randomBytes(28).toString("hex");
+    const hash = await hashPassword(password);
+    for (const [i, member] of voters.entries()) {
+      const voter = await fixtureLogin(member.userId, member.email, password, hash);
+      const result = await vote(endpoint(votePath, voter, "POST", { voterProfileId: member.id, decision: i < 8 ? "affirm" : "decline" }), idParams(data.id));
+      expect(result.status).toBe(201);
+      expect((await result.json()).data).toEqual({ acknowledged: true });
+      if (i === 10) {
+        const [current] = await getDb().select().from(endorsements).where(eq(endorsements.id, data.id));
+        expect(current.state).toBe("pending");
+      }
+    }
+    const [current] = await getDb().select().from(endorsements).where(eq(endorsements.id, data.id));
+    expect(current.state).toBe("active");
+  }, 30_000);
+
+  it("guards invite state and rejects a different academy in the same workspace", async () => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const { profile } = await playerIn(workspaceId, "MN");
+    const scout = await switchTestPersona(headers, "scout");
+    const base = "/api/v1/trial-invites";
+    const command = { profileId: profile.id, venueCode: "district_ground", slotAt: new Date(Date.now() + 3_600_000).toISOString() };
+    expect((await invite(endpoint(base, scout, "POST", { ...command, slotAt: new Date(Date.now() + 31 * 86400000).toISOString() }))).status).toBe(422);
+    const sent = await invite(endpoint(base, scout, "POST", command));
+    expect(sent.status).toBe(201);
+    const { data } = await sent.json();
+    expect((await invite(endpoint(base, scout, "POST", command))).status).toBe(409);
+    const academyId = randomUUID();
+    await getDb().insert(academies).values({ id: academyId, workspaceId, displayName: "Other demo academy", verificationState: "verified" });
+    const outsider = await privilegedFixture(workspaceId, "verified_scout", academyId);
+    expect((await (await inviteList(endpoint(base, outsider.headers))).json()).data).toEqual([]);
+    const patch = (as: TestHeaders, details: object) => invitePatch(endpoint(`${base}/${data.id}`, as, "PATCH", details), idParams(data.id));
+    expect((await patch(outsider.headers, { action: "withdraw" })).status).toBe(404);
+    const guardian = await switchTestPersona(scout, "guardian");
+    expect((await patch(guardian, { action: "accept" })).status).toBe(200);
+    expect((await patch(guardian, { action: "decline" })).status).toBe(409);
+    const scoutAgain = await switchTestPersona(guardian, "scout");
+    expect((await patch(scoutAgain, { action: "complete", outcome: "attended" })).status).toBe(409);
+    await getDb().update(trialInvites).set({ slotAt: Date.now() - 1000 }).where(eq(trialInvites.id, data.id));
+    expect((await patch(scoutAgain, { action: "complete", outcome: "attended", discrepancy: "evidence_mismatch" })).status).toBe(200);
+  }, 20_000);
+
+  it("binds scout pagination to the authorized query and excludes flags", async () => {
+    const { headers } = await workspaceFixture();
+    const scout = await switchTestPersona(headers, "scout");
+    const path = "/api/v1/scout/players";
+    const first = await scoutList(endpoint(`${path}?limit=1`, scout));
+    expect(first.status).toBe(200);
+    const page = await first.json();
+    const cursor = encodeURIComponent(page.nextCursor);
+    const next = await (await scoutList(endpoint(`${path}?limit=1&cursor=${cursor}`, scout))).json();
+    expect(next.data[0].id).not.toBe(page.data[0].id);
+    expect((await scoutList(endpoint(`${path}?state=KL&cursor=${cursor}`, scout))).status).toBe(400);
+    const goa = await (await scoutList(endpoint(`${path}?state=GA&lowerConfidence=yes`, scout))).json();
+    expect(goa.data.map((row: { initials: string }) => row.initials)).toEqual(["R.N."]);
+    expect((await (await scoutList(endpoint(`${path}?state=JH&lowerConfidence=yes`, scout))).json()).data).toEqual([]);
+  });
+
+  it("gates admin routes and lets only an independent local reviewer resolve an appeal", async () => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const { profile, benchmark } = await playerIn(workspaceId, "JH");
+    const open = await appeal(endpoint("/api/v1/appeals", headers, "POST",
+      { profileId: profile.id, benchmarkId: benchmark.id, reason: "capture_quality" }));
+    expect(open.status).toBe(201);
+    const { data } = await open.json();
+    const reviewer = await privilegedFixture(workspaceId, "admin");
+    const patch = (as: TestHeaders, body: object) =>
+      appealPatch(endpoint(`/api/v1/appeals/${data.id}`, as, "PATCH", body), idParams(data.id));
+    const restore = endpoint(`/api/v1/admin/benchmarks/${benchmark.id}`, reviewer.headers, "PATCH",
+      { action: "restore", reason: "appeal_decision", appealId: data.id });
+    expect((await adminBenchmark(restore.clone(), idParams(benchmark.id))).status).toBe(404);
+    expect((await adminEndorsement(endpoint(`/api/v1/admin/endorsements/${randomUUID()}`, reviewer.headers, "PATCH", {}),
+      idParams(randomUUID()))).status).toBe(404);
+    vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "1");
+    try {
+      expect((await patch(headers, { action: "begin" })).status).toBe(403);
+      expect((await patch(reviewer.headers, { action: "deny", resolution: "evidence_insufficient" })).status).toBe(409);
+      expect((await patch(reviewer.headers, { action: "begin" })).status).toBe(200);
+      expect((await patch(reviewer.headers, { action: "uphold", resolution: "restore_verdict" })).status).toBe(200);
+      const restored = await adminBenchmark(restore.clone(), idParams(benchmark.id));
+      expect(restored.status).toBe(200);
+      expect((await restored.json()).data.tier).toBe("offline_queued");
+      vi.stubEnv("VERCEL", "1");
+      expect((await adminBenchmark(restore.clone(), idParams(benchmark.id))).status).toBe(404);
+    } finally {
+      vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "");
+      vi.stubEnv("VERCEL", "");
+    }
+  }, 15_000);
 });

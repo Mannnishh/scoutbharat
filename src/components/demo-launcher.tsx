@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { demoSessionSchema, personas, personaDetails, type DemoSession, type Persona } from "@/contracts/demo";
+import { personas, personaDetails, type DemoSession, type Persona } from "@/contracts/demo";
 import { setContext } from "@/features/offline";
 
 export function DemoLauncher({ initialSession }: { initialSession: DemoSession | null }) {
@@ -14,7 +14,7 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
     const headers = new Headers({ "content-type": "application/json" });
     if (session) headers.set("x-csrf-token", session.csrfToken);
     const response = await fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
-    if (response.ok) return response;
+    if (response.ok) return;
     if (response.status === 401) setSession(null);
     switch (response.status) {
       case 401: throw new Error("This session ended. Start a new workspace.");
@@ -25,26 +25,24 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
   }
 
   async function launch() {
-    const response = await send("/api/v1/demo/session", {});
-    const payload: { data: unknown } = await response.json();
-    await setContext(null).catch(() => {});
-    setSession(demoSessionSchema.parse(payload.data));
-    setMessage("Workspace opened as Guardian.");
+    await send("/api/v1/demo/session", {});
+    await reloadWorkspace();
   }
 
   async function select(persona: Persona) {
-    const response = await send("/api/v1/demo/persona", { persona });
-    const payload: { data: unknown } = await response.json();
-    await setContext(null).catch(() => {});
-    setSession(demoSessionSchema.parse(payload.data));
-    setMessage(`Switched to ${personaDetails[persona].label}.`);
+    await send("/api/v1/demo/persona", { persona });
+    await reloadWorkspace();
   }
 
   async function close() {
     await send("/api/auth/sign-out", {});
+    await reloadWorkspace();
+  }
+
+  async function reloadWorkspace() {
     await setContext(null).catch(() => {});
-    setSession(null);
-    setMessage("Workspace signed out.");
+    // Discard RSC payloads and prefetched data from the previous persona.
+    window.location.replace("/demo");
   }
 
   async function run(action: () => Promise<void>) {
@@ -55,7 +53,6 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
     } catch (error) {
       setMessage(error instanceof Error && error.constructor === Error
         ? error.message : "Connection unavailable. You can still browse the example passport.");
-    } finally {
       setBusy(false);
     }
   }
@@ -80,7 +77,14 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
             ))}
           </div>
           <button type="button" className="text-button" disabled={busy} onClick={() => void run(close)}>Sign out of demo</button>
-          {session.persona === "guardian" && <p><Link href="/capture" className="nav-link">Capture a drill</Link></p>}
+          {!busy && <>
+            {session.persona === "guardian" && <p><Link href="/capture" prefetch={false} className="nav-link">Capture a drill</Link></p>}
+            <nav className="workflow-links" aria-label="Workspace tools">
+              {session.persona === "scout" && <Link href="/scout" prefetch={false}>Scout Radar</Link>}
+              {session.persona !== "teacher" && <Link href="/invites" prefetch={false}>Trial invites</Link>}
+              {session.persona === "guardian" && <Link href="/appeals" prefetch={false}>Appeals</Link>}
+            </nav>
+          </>}
         </>
       )}
       <p className="launcher-status" role="status">{message}</p>

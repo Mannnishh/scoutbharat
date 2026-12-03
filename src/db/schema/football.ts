@@ -12,6 +12,7 @@ export const playerProfiles = sqliteTable("player_profiles", {
   dob: text().notNull(),
   stateCode: text("state_code").notNull(),
   districtCode: text("district_code"),
+  schoolUdiseCode: text("school_udise_code"),
   position: text({ enum: positions }).notNull(),
   visibility: text({ enum: ["private", "scouts"] }).notNull(),
   createdAt: integer("created_at").notNull(),

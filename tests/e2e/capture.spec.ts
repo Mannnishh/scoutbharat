@@ -35,6 +35,8 @@ test("offline shell survives reload and foreground sync retains offline confiden
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Offline capture" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Synthetic dossier example" })).toBeVisible();
+  await expect(page.getByText("20 m sprint · Typical range")).toBeVisible();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Show practice gestures" }).click();
   await page.getByRole("button", { name: "Save synthetic attempt" }).click();

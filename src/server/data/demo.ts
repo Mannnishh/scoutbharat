@@ -9,6 +9,7 @@ import { authOrigin } from "@/server/auth/config";
 import { demoCredentials, resolveDemoSession, sessionProjection } from "@/server/auth/demo-session";
 import { getDb } from "./db";
 import { HttpError } from "./http";
+import { demoSchool, seedProspects } from "./demo-prospects";
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -43,7 +44,8 @@ export async function provisionDemo(requestId: string) {
     return { persona, id: randomUUID(), email: credentials.email, hash: await hashPassword(credentials.password) };
   }));
   const guardian = members.find((member) => member.persona === "guardian");
-  if (!guardian) throw new Error("Missing seeded guardian.");
+  const teacher = members.find((member) => member.persona === "teacher");
+  if (!guardian || !teacher) throw new Error("Missing demo persona.");
   await db.transaction(async (tx) => {
     await tx.delete(workspaces).where(inArray(workspaces.id, tx.select({ id: workspaces.id }).from(workspaces)
       .where(and(eq(workspaces.mode, "synthetic"), lte(workspaces.expiresAt, now))).limit(12)));
@@ -57,6 +59,7 @@ export async function provisionDemo(requestId: string) {
       id: member.id, workspaceId, name: personaDetails[member.persona].label,
       email: member.email, role: personaDetails[member.persona].role, emailVerified: true,
       academyId: member.persona === "scout" ? academyId : null,
+      schoolUdiseCode: member.persona === "teacher" ? demoSchool : null,
       verificationState: "verified" as const, verifiedAt: date, createdAt: date, updatedAt: date,
     })));
     await tx.insert(accounts).values(members.map((member) => ({
@@ -66,12 +69,13 @@ export async function provisionDemo(requestId: string) {
     await tx.insert(playerProfiles).values({
       id: profileId, workspaceId, guardianUserId: guardian.id, initials: "A.K.",
       dob: `${contestYear - 14}-01-01`, stateCode: "DEMO",
-      position: "MID", visibility: "private", createdAt: now, updatedAt: now,
+      position: "MID", visibility: "private", schoolUdiseCode: demoSchool, createdAt: now, updatedAt: now,
     });
     await tx.insert(guardianConsents).values({
       id: randomUUID(), profileId, guardianUserId: guardian.id, version: 1, noticeVersion: "contest-v1",
       methodCode: "synthetic_seed", captureAllowed: true, scoutShareAllowed: false, grantedAt: now,
     });
+    await seedProspects(tx, { workspaceId, guardianId: guardian.id, teacherId: teacher.id, primaryId: profileId, now, year: contestYear });
     await tx.insert(auditLogs).values({
       id: randomUUID(), workspaceId, actorUserId: guardian.id, eventCode: "demo.workspace_created",
       targetKind: "workspace", targetId: workspaceId, outcomeCode: "success", requestId, createdAt: now,

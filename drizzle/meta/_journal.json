@@ -8,6 +8,13 @@
       "when": 1796135006934,
       "tag": "0000_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796281490644,
+      "tag": "0001_trial_workflows",
+      "breakpoints": true
     }
   ]
 }

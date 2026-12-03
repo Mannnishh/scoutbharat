@@ -97,7 +97,7 @@ export async function ownDemoProfile(actor: Actor) {
   if (actor.projection.persona !== "guardian") return null;
   const [profile] = await getDb().select({ id: playerProfiles.id }).from(playerProfiles)
     .where(and(eq(playerProfiles.workspaceId, actor.projection.workspaceId),
-      eq(playerProfiles.guardianUserId, actor.userId), isNull(playerProfiles.removedAt))).limit(1);
+      eq(playerProfiles.guardianUserId, actor.userId), eq(playerProfiles.stateCode, "DEMO"), isNull(playerProfiles.removedAt))).limit(1);
   return profile?.id ?? null;
 }
 
