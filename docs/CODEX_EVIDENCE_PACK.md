@@ -9,6 +9,10 @@
 
 Model labels are recorded as supplied for this build log. The commit SHAs identify the recorded artifacts.
 
+### Animation skills · UI upgrade preparation
+
+Installed `find-animation-opportunities` and `improve-animations` project-locally for Codex from `emilkowalski/skills` at `f2a50de0df80919bea4a498af1c7d2b38bce5ebf`. All four files under the two new skill directories decoded as strict UTF-8 Markdown. The inventory and script-pattern scan found no executable files, binaries, symlinks or suspicious script patterns. The upstream text references optional sibling skills for choreography and delegated execution review. The two installed skills cover motion discovery and audit planning. [Source](https://github.com/emilkowalski/skills)
+
 ## Eight build stages
 
 | Stage | Status | Model and rationale | Capabilities and artifacts | Verification |
