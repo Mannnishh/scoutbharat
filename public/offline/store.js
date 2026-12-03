@@ -3,7 +3,7 @@ const maxAge = 7 * 24 * 60 * 60 * 1000;
 const maxEntries = 20;
 const opaqueId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const measurementBounds = { sprint20: [1000, 30000], illinois: [5000, 120000], wall_pass: [0, 20] };
-const qualityBounds = { scaleErrorBp: 10000, courseErrorBp: 500, scaleObservationsMin: 120,
+const qualityBounds = { scaleErrorBp: 10000, courseErrorBp: 10000, scaleObservationsMin: 120,
   gravityMmS2: 30000, gravityRmseMm: 1000, gravitySampleCount: 240, gravitySpanMs: 10000 };
 const commandKeys = ["drill", "protocolVersion", "consentVersion", "rawValue", "qualitySummary", "captureMode", "supersedesId"];
 
@@ -162,15 +162,22 @@ function backoff(entry, retryAfter = null) {
 }
 
 export async function syncOutbox({ resumeSession = false } = {}) {
-  const revision = await contextRevision();
-  const context = await readContext();
+  const { revision, context } = await transact("readonly", async (tx) => {
+    const store = tx.objectStore("context");
+    return { revision: (await read(store.get("revision"))) ?? 0, context: await read(store.get("active")) };
+  });
   if (!context) return { synced: 0, status: "no_context" };
   if (!isId(context.account) || !isId(context.profileId)) {
     await setContext(null, revision);
     return { synced: 0, status: "account_changed" };
   }
-  /** @type {Entry[]} */
+  /** @type {Entry[] | null} */
   const pending = await transact("readwrite", async (tx) => {
+    const store = tx.objectStore("context");
+    // Check the workspace boundary inside the same transaction that deletes entries.
+    if (((await read(store.get("revision"))) ?? 0) !== revision) return null;
+    const active = await read(store.get("active"));
+    if (active?.account !== context.account || active.profileId !== context.profileId) return null;
     const queue = tx.objectStore("outbox");
     const now = Date.now();
     const entries = await read(queue.getAll());
@@ -185,6 +192,7 @@ export async function syncOutbox({ resumeSession = false } = {}) {
     }
     return valid.sort((first, second) => first.retryAt - second.retryAt || first.id.localeCompare(second.id));
   });
+  if (!pending) return { synced: 0, status: "account_changed" };
   if (!navigator.onLine) return { synced: 0, status: "offline" };
   if (Date.parse(context.expiresAt) <= Date.now() || (!resumeSession && pending.some((entry) => entry.pause === "session_expired"))) {
     return { synced: 0, status: "session_expired" };

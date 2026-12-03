@@ -15,6 +15,8 @@ Reviewed the synthetic contest build on base commit `1860176`. Scope covers all 
 
 The authorization changes share the fresh identity query across session resolution and write guards. Admin handlers share the loopback-runtime predicate, with their existing unavailable response preserved. The runtime allowlist limits access to development and test. The demo session response interface is type-only because no caller used its runtime validator.
 
+The initial Codex review identified two follow-up issues in S5-05. The outbox now verifies the active workspace and revision in the pruning transaction, and accepts course error summaries through 10,000 basis points so the server can flag out-of-tolerance attempts. The service worker cache version changed to refresh existing installs. The [evidence pack](CODEX_EVIDENCE_PACK.md#stage-5--safeguarding-security-and-code-review) links the individual findings and review outcome.
+
 ## Authorization and privacy checks
 
 | Surface | Review performed |

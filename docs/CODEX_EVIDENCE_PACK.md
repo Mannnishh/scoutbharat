@@ -111,3 +111,10 @@ Model recorded as **GPT-6.2 Sol (High)**. Cross-module authorization, consent, s
 The [Stage 5 review](STAGE_5_REVIEW.md) records six fixes and their regressions. It covers API role and object checks, fresh session and consent enforcement, latest benchmark visibility, appeal restoration, squad eligibility, aggregate-only device storage and launcher hydration. Provider eligibility, hosted checks and any real-minor intake remain separate release decisions.
 
 Verified with a clean lockfile install, lint, typecheck, **60 unit tests**, **26 SQLite integration tests**, **5 Chromium tests** and a standalone production build. The npm audit reported zero vulnerabilities.
+
+GitHub Codex raised two P2 findings on `55ceb609428f187632979c45f046091ceac5bd80`. [Review request](https://github.com/Mannnishh/scoutbharat/pull/5#issuecomment-7373856509) · [Original review receipt](https://github.com/Mannnishh/scoutbharat/pull/5#pullrequestreview-6167077170)
+
+| Finding | Resolution |
+|---|---|
+| A stale sync could prune attempts in a newly active workspace. [Finding](https://github.com/Mannnishh/scoutbharat/pull/5#discussion_r4782624205) | Read the context and revision together, then recheck both in the pruning transaction before any deletion. A Chromium test schedules a workspace change and a queued attempt between the snapshot and pruning. |
+| Offline validation rejected course errors over 500 basis points. [Finding](https://github.com/Mannnishh/scoutbharat/pull/5#discussion_r4782624212) | Match the API's 10,000-basis-point input bound. The server still flags errors over 500 for retest. The reconnect test covers acceptance at 501 and 10,000, rejection above 10,000, and the returned trust state. |
