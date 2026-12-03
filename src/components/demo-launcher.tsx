@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { demoSessionSchema, personas, personaDetails, type DemoSession, type Persona } from "@/contracts/demo";
+import { setContext } from "@/features/offline";
 
 export function DemoLauncher({ initialSession }: { initialSession: DemoSession | null }) {
   const [session, setSession] = useState(initialSession);
@@ -25,6 +27,7 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
   async function launch() {
     const response = await send("/api/v1/demo/session", {});
     const payload: { data: unknown } = await response.json();
+    await setContext(null).catch(() => {});
     setSession(demoSessionSchema.parse(payload.data));
     setMessage("Workspace opened as Guardian.");
   }
@@ -32,12 +35,14 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
   async function select(persona: Persona) {
     const response = await send("/api/v1/demo/persona", { persona });
     const payload: { data: unknown } = await response.json();
+    await setContext(null).catch(() => {});
     setSession(demoSessionSchema.parse(payload.data));
     setMessage(`Switched to ${personaDetails[persona].label}.`);
   }
 
   async function close() {
     await send("/api/auth/sign-out", {});
+    await setContext(null).catch(() => {});
     setSession(null);
     setMessage("Workspace signed out.");
   }
@@ -75,6 +80,7 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
             ))}
           </div>
           <button type="button" className="text-button" disabled={busy} onClick={() => void run(close)}>Sign out of demo</button>
+          {session.persona === "guardian" && <p><Link href="/capture" className="nav-link">Capture a drill</Link></p>}
         </>
       )}
       <p className="launcher-status" role="status">{message}</p>

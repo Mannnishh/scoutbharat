@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Offline capture | ScoutBharat</title>
+  <link rel="stylesheet" href="/offline/offline.css">
+  <script type="module" src="/offline/page.js"></script>
+</head>
+<body>
+  <header><span>ScoutBharat</span><a href="/capture">Open connected capture</a></header>
+  <main>
+    <h1>Offline capture</h1>
+    <p>Practice with a synthetic attempt. The camera stays off.</p>
+    <section aria-labelledby="setup">
+      <h2 id="setup">Set up the drill</h2>
+      <label><input id="setup-ready" type="checkbox"> Mark the drill area and keep the whole course in view.</label>
+      <label for="drill">Drill</label>
+      <select id="drill"><option value="sprint20">20 m sprint</option><option value="illinois">Illinois agility shuttle</option><option value="wall_pass">Wall-pass first touch</option></select>
+      <button id="prepare" type="button" disabled>Show practice gestures</button>
+      <ol id="gestures" aria-live="polite"></ol>
+      <button id="save" type="button" hidden>Save synthetic attempt</button>
+    </section>
+    <section aria-labelledby="references">
+      <h2 id="references">Initial Synthetic Calibration References</h2>
+      <p>Offline attempts stay <code>offline_queued</code> after sync. A measurement anomaly can require a retest.</p>
+      <button id="sync" type="button">Sync now</button>
+      <p id="status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

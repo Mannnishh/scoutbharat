@@ -1,0 +1,54 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function startCapture(page: Page) {
+  await page.goto("/demo");
+  await page.getByRole("button", { name: "Start demo workspace" }).click();
+  await page.getByRole("link", { name: "Capture a drill" }).click();
+  await expect(page.getByRole("heading", { name: "Capture a drill" })).toBeVisible();
+  await expect(page.getByText("Offline capture ready on this device.")).toBeVisible();
+}
+
+async function expectFits(page: Page, width: number) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
+
+test("connected synthetic capture yields a review-ready result and accessible radar at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await startCapture(page);
+  await page.getByRole("checkbox", { name: "Course marked and clear" }).check();
+  await page.getByRole("button", { name: "Show liveness gestures" }).click();
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+  await page.getByRole("button", { name: "Save synthetic attempt" }).click();
+  await expect(page.getByText(/review_ready · Synthetic attempt saved/)).toBeVisible();
+  await expectFits(page, 320);
+  await page.getByRole("link", { name: "Open synthetic passport" }).click();
+  await expect(page.getByRole("img", { name: "Three-axis benchmark radar" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /20 m sprint P70 review_ready/ })).toBeVisible();
+  await expectFits(page, 320);
+});
+
+test("offline shell survives reload and foreground sync retains offline confidence at 360px", async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await startCapture(page);
+  const passport = await page.getByRole("link", { name: "Open synthetic passport" }).getAttribute("href");
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Offline capture" })).toBeVisible();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Show practice gestures" }).click();
+  await page.getByRole("button", { name: "Save synthetic attempt" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved on this device · offline_queued");
+  await expectFits(page, 360);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Offline capture" })).toBeVisible();
+  const syncResponse = page.waitForResponse((response) => response.request().method() === "POST"
+    && response.url().endsWith("/benchmarks") && response.ok());
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Sync now" }).click();
+  expect((await syncResponse).status()).toBe(201);
+  await expect(page.getByRole("status")).toContainText("Synced. Offline attempts keep their offline_queued confidence.");
+  await page.goto(passport!);
+  await expect(page.getByRole("row", { name: /20 m sprint P70 offline_queued/ })).toBeVisible();
+  await expectFits(page, 360);
+});

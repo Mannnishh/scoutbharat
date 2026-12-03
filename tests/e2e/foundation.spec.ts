@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test("landing links to the synthetic demo with secure headers and no model requests", async ({ page }) => {
   const requested: string[] = [];
+  const transfers: Promise<number>[] = [];
   page.on("request", (request) => requested.push(request.url()));
+  page.on("requestfinished", (request) => transfers.push(request.sizes()
+    .then(({ responseBodySize, responseHeadersSize }) => responseBodySize + responseHeadersSize)));
   await page.setViewportSize({ width: 360, height: 800 });
   const response = await page.goto("/");
   expect(response?.headers()["content-security-policy"]).toMatch(/nonce-[^']+'.*frame-ancestors 'none'/);
@@ -13,6 +16,7 @@ test("landing links to the synthetic demo with secure headers and no model reque
   await expect(page.getByRole("heading", { name: "Every ground has talent." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Initial Synthetic Calibration References" })).toBeVisible();
   expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(360);
+  expect((await Promise.all(transfers)).reduce((total, bytes) => total + bytes, 0)).toBeLessThanOrEqual(250 * 1024);
   await page.getByRole("link", { name: "Explore the contest demo" }).click();
   await expect(page.getByRole("heading", { name: "Contest demo" })).toBeVisible();
   const demo = await page.request.get("/demo");
