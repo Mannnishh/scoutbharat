@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ageBand, percentile } from "@/domain/benchmarks";
+import { ageBand, percentile, type AgeBand, type Drill } from "@/domain/benchmarks";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BenchmarkRadar } from "@/components/benchmark-radar";
 import { ballScaleErrorBp, evaluateTrust, gravityFit, type QualitySummary } from "@/domain/trust";
 import { retryDelay } from "../../public/offline/store.js";
 
@@ -9,6 +12,40 @@ const boundary: QualitySummary = {
 };
 
 describe("synthetic norm domain", () => {
+  const reference: [AgeBand, Drill, number, number, number][] = [
+    ["U-13", "sprint20", 4500, 4000, 3500], ["U-13", "illinois", 22000, 19500, 17000], ["U-13", "wall_pass", 4, 9, 14],
+    ["U-15", "sprint20", 4200, 3700, 3300], ["U-15", "illinois", 21000, 18500, 16500], ["U-15", "wall_pass", 5, 11, 16],
+    ["U-17", "sprint20", 3900, 3500, 3100], ["U-17", "illinois", 20000, 17500, 16000], ["U-17", "wall_pass", 6, 12, 17],
+    ["U-19", "sprint20", 3800, 3400, 3000], ["U-19", "illinois", 19500, 17000, 15500], ["U-19", "wall_pass", 7, 13, 18],
+  ];
+  it.each(reference)("uses both segments and saturates %s %s", (band, drill, low, middle, high) => {
+    const step = Math.sign(high - low);
+    const inputs = [low - step, low, (low + middle) / 2, middle, (middle + high) / 2, high, high + step];
+    expect(inputs.map((raw) => percentile(band, drill, raw))).toEqual([10, 10, 30, 50, 70, 90, 90]);
+    expect(new Set([middle, middle].map((raw) => percentile(band, drill, raw))).size).toBe(1);
+  });
+
+  it("rounds only the displayed rank at the half-up boundary", () => {
+    const raw = percentile("U-15", "sprint20", 3695);
+    expect(raw).toBe(50.5);
+    const markup = renderToStaticMarkup(createElement(BenchmarkRadar, { scores: [
+      { drill: "sprint20", percentile: raw, tier: "review_ready" },
+      { drill: "illinois", percentile: 50.49, tier: "review_ready" },
+    ] }));
+    expect(markup).toContain("<td>P51</td>");
+    expect(markup).toContain("<td>P50</td>");
+  });
+
+  it.each([
+    ["2012-02-29", "2024-02-28", "2024-02-29", null, "U-13"],
+    ["2012-02-29", "2025-02-28", "2025-03-01", "U-13", "U-15"],
+    ["2008-02-29", "2023-02-28", "2023-03-01", "U-15", "U-17"],
+    ["2008-02-29", "2025-02-28", "2025-03-01", "U-17", "U-19"],
+    ["2008-02-29", "2026-02-28", "2026-03-01", "U-19", null],
+  ] as const)("applies the leap anniversary for %s at %s", (dob, before, anniversary, younger, older) => {
+    expect(ageBand(dob, before)).toBe(younger);
+    expect(ageBand(dob, anniversary)).toBe(older);
+  });
   it.each([
     ["2014-01-02", null], ["2014-01-01", "U-13"], ["2013-01-01", "U-15"], ["2012-01-01", "U-15"],
     ["2011-01-01", "U-17"], ["2010-01-01", "U-17"], ["2009-01-01", "U-19"], ["2008-01-01", null],

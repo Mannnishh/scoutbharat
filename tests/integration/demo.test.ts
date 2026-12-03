@@ -13,7 +13,7 @@ import { POST as consent } from "@/app/api/v1/players/[id]/consent/route";
 import { POST as challenge } from "@/app/api/v1/players/[id]/challenges/route";
 import { POST as benchmark } from "@/app/api/v1/players/[id]/benchmarks/route";
 import { openDatabase } from "@/db/connection";
-import { accounts, academies, auditLogs, captureChallenges, drillBenchmarks, endorsements, playerProfiles,
+import { accounts, academies, auditLogs, captureChallenges, drillBenchmarks, endorsements, guardianConsents, playerProfiles,
   squadConfirmations, squads, trialInvites, users, workspaces } from "@/db/schema";
 import { authModelOptions } from "@/server/auth/options";
 import { closeDatabase, getDb } from "@/server/data/db";
@@ -27,7 +27,7 @@ import { POST as vote } from "@/app/api/v1/endorsements/[id]/confirmations/route
 import { GET as scoutList } from "@/app/api/v1/scout/players/route";
 import { GET as inviteList, POST as invite } from "@/app/api/v1/trial-invites/route";
 import { PATCH as invitePatch } from "@/app/api/v1/trial-invites/[id]/route";
-import { POST as appeal } from "@/app/api/v1/appeals/route";
+import { GET as appealList, POST as appeal } from "@/app/api/v1/appeals/route";
 import { PATCH as appealPatch } from "@/app/api/v1/appeals/[id]/route";
 import { PATCH as adminBenchmark } from "@/app/api/v1/admin/benchmarks/[id]/route";
 import { PATCH as adminEndorsement } from "@/app/api/v1/admin/endorsements/[id]/route";
@@ -321,6 +321,180 @@ async function privilegedFixture(workspaceId: string, role: "admin" | "verified_
   return { id, headers: await fixtureLogin(id, email, password, await hashPassword(password)) };
 }
 
+describe("contest release isolation", () => {
+  it("rejects anonymous, wrong-role and cross-workspace access across protected routes", async () => {
+    const local = await workspaceFixture();
+    const foreign = await workspaceFixture();
+    const { profile, benchmark: flagged } = await playerIn(foreign.workspaceId, "JH");
+    const foreignProspect = await playerIn(foreign.workspaceId, "KL");
+    const [foreignEndorsement] = await getDb().select().from(endorsements)
+      .where(eq(endorsements.profileId, foreignProspect.profile.id));
+    const appealPath = "/api/v1/appeals";
+    const trialPath = "/api/v1/trial-invites";
+    const command = { profileId: foreignProspect.profile.id, venueCode: "district_ground",
+      slotAt: new Date(Date.now() + 3_600_000).toISOString() };
+    const appealBody = { profileId: profile.id, benchmarkId: flagged.id, reason: "capture_quality" };
+    const opened = await appeal(endpoint(appealPath, foreign.headers, "POST", appealBody));
+    expect(opened.status).toBe(201);
+    const appealId: string = (await opened.json()).data.id;
+    const foreignScout = await switchTestPersona(foreign.headers, "scout");
+    const sent = await invite(endpoint(trialPath, foreignScout, "POST", command));
+    expect(sent.status).toBe(201);
+    const inviteId: string = (await sent.json()).data.id;
+    const path = `/api/v1/players/${profile.id}`;
+    const playerWrites = [
+      ["consent", consent, { action: "withdraw", expectedVersion: 1 }],
+      ["challenges", challenge, { drill: "sprint20", protocolVersion: "contest-v1" }],
+      ["benchmarks", benchmark, offlineBody],
+    ] as const;
+    const endorsementPath = `/api/v1/endorsements/${foreignEndorsement.id}/confirmations`;
+    const scopedAppeal = (as: Record<string, string>) => appealPatch(
+      endpoint(`${appealPath}/${appealId}`, as, "PATCH", { action: "withdraw" }), idParams(appealId));
+    const scopedInvite = (as: Record<string, string>) => invitePatch(
+      endpoint(`${trialPath}/${inviteId}`, as, "PATCH", { action: "accept" }), idParams(inviteId));
+    const confirm = (as: Record<string, string>) => vote(endpoint(endorsementPath, as, "POST",
+      { voterProfileId: profile.id, decision: "affirm" }), idParams(foreignEndorsement.id));
+    const endorseForeign = (as: Record<string, string>) => endorse(endpoint(`${path}/endorsements`, as, "POST",
+      { pathway: "solo", benchmarkId: flagged.id }), idParams(profile.id));
+    const adminFlag = (as: Record<string, string>) => adminBenchmark(endpoint(`/api/v1/admin/benchmarks/${flagged.id}`, as, "PATCH",
+      { action: "restore", reason: "appeal_decision", appealId }), idParams(flagged.id));
+    const adminClaim = (as: Record<string, string>) => adminEndorsement(endpoint(`/api/v1/admin/endorsements/${foreignEndorsement.id}`, as,
+      "PATCH", { action: "suspend", reason: "corroborated_discrepancy", inviteId }), idParams(foreignEndorsement.id));
+    vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "1");
+    try {
+      const anonymousCalls = [
+        switchPersona(endpoint("/api/v1/demo/persona", {}, "POST", { persona: "scout" })),
+        passport(endpoint(path, {}), idParams(profile.id)),
+        ...playerWrites.map(([suffix, handler, body]) => handler(endpoint(`${path}/${suffix}`, {}, "POST", body), idParams(profile.id))),
+        endorseForeign({}), confirm({}), scoutList(endpoint("/api/v1/scout/players", {})), inviteList(endpoint(trialPath, {})),
+        invite(endpoint(trialPath, {}, "POST", command)), scopedInvite({}), appealList(endpoint(appealPath, {})),
+        appeal(endpoint(appealPath, {}, "POST", appealBody)), scopedAppeal({}), adminFlag({}), adminClaim({}),
+      ];
+      expect((await Promise.all(anonymousCalls)).map(({ status }) => status)).toEqual(Array(16).fill(401));
+
+      const guardian = local.headers;
+      expect((await switchPersona(endpoint("/api/v1/demo/persona", { ...guardian,
+        "x-csrf-token": foreignScout["x-csrf-token"] }, "POST", { persona: "scout" }))).status).toBe(403);
+      expect((await passport(endpoint(path, guardian), idParams(profile.id))).status).toBe(404);
+      for (const [suffix, handler, body] of playerWrites) {
+        const response = await handler(endpoint(`${path}/${suffix}`, { ...guardian, "idempotency-key": randomUUID() },
+          "POST", body), idParams(profile.id));
+        expect(response.status, suffix).toBe(404);
+      }
+      for (const response of [await endorseForeign(guardian), await confirm(guardian), await scopedInvite(guardian),
+        await scopedAppeal(guardian), await appeal(endpoint(appealPath, guardian, "POST", appealBody))]) expect(response.status).toBe(404);
+      expect((await (await appealList(endpoint(appealPath, guardian))).json()).data).toEqual([]);
+      expect((await (await inviteList(endpoint(trialPath, guardian))).json()).data).toEqual([]);
+      expect((await scoutList(endpoint("/api/v1/scout/players", guardian))).status).toBe(403);
+      expect((await invite(endpoint(trialPath, guardian, "POST", command))).status).toBe(403);
+      expect((await adminFlag(guardian)).status).toBe(403);
+      expect((await adminClaim(guardian)).status).toBe(403);
+
+      const teacher = await switchTestPersona(guardian, "teacher");
+      expect((await passport(endpoint(path, teacher), idParams(profile.id))).status).toBe(403);
+      for (const [suffix, handler, body] of playerWrites) {
+        expect((await handler(endpoint(`${path}/${suffix}`, teacher, "POST", body), idParams(profile.id))).status).toBe(403);
+      }
+      expect((await confirm(teacher)).status).toBe(403);
+      expect((await scopedInvite(teacher)).status).toBe(403);
+      expect((await scopedAppeal(teacher)).status).toBe(403);
+
+      const scout = await switchTestPersona(teacher, "scout");
+      expect((await passport(endpoint(path, scout), idParams(profile.id))).status).toBe(404);
+      expect((await endorseForeign(scout)).status).toBe(403);
+      expect((await invite(endpoint(trialPath, scout, "POST", command))).status).toBe(404);
+      const radar = await (await scoutList(endpoint("/api/v1/scout/players?state=KL", scout))).json();
+      expect(radar.data).toHaveLength(1);
+      expect(radar.data[0].id).not.toBe(foreignProspect.profile.id);
+      const admin = await privilegedFixture(local.workspaceId, "admin");
+      expect((await adminFlag(admin.headers)).status).toBe(404);
+      expect((await adminClaim(admin.headers)).status).toBe(404);
+      expect((await scoutList(endpoint("/api/v1/scout/players", admin.headers))).status).toBe(403);
+      expect((await (await appealList(endpoint(appealPath, admin.headers))).json()).data).toEqual([]);
+    } finally {
+      vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "");
+    }
+  }, 20_000);
+
+  it("revokes Radar, passport, invite and queued sync access together", async () => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const { profile } = await playerIn(workspaceId, "MN");
+    const path = `/api/v1/players/${profile.id}`;
+    const scout = await switchTestPersona(headers, "scout");
+    const radarPath = "/api/v1/scout/players?state=MN";
+    expect((await (await scoutList(endpoint(radarPath, scout))).json()).data).toHaveLength(1);
+    expect((await passport(endpoint(path, scout), idParams(profile.id))).status).toBe(200);
+    const guardian = await switchTestPersona(scout, "guardian");
+    const queued = { ...guardian, "idempotency-key": randomUUID() };
+    const revoked = await consent(endpoint(`${path}/consent`, guardian, "POST", { action: "withdraw", expectedVersion: 1 }),
+      idParams(profile.id));
+    expect(revoked.status).toBe(200);
+    expect((await benchmark(endpoint(`${path}/benchmarks`, queued, "POST", offlineBody), idParams(profile.id))).status).toBe(403);
+    const scoutAgain = await switchTestPersona(guardian, "scout");
+    expect((await (await scoutList(endpoint(radarPath, scoutAgain))).json()).data).toEqual([]);
+    expect((await passport(endpoint(path, scoutAgain), idParams(profile.id))).status).toBe(404);
+    expect((await invite(endpoint("/api/v1/trial-invites", scoutAgain, "POST", { profileId: profile.id,
+      venueCode: "district_ground", slotAt: new Date(Date.now() + 3_600_000).toISOString() }))).status).toBe(404);
+  });
+
+  it("sorts on full precision, breaks equal scores by ID and enforces the Radar request ceiling", async () => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const targets = await Promise.all(["MN", "KL", "WB"].map((state) => playerIn(workspaceId, state)));
+    const orderedIds = targets.map(({ profile }) => profile.id).sort();
+    for (const [index, id] of orderedIds.entries()) {
+      await getDb().update(drillBenchmarks).set({ percentile: index === 0 ? 74.51 : 75.49 })
+        .where(and(eq(drillBenchmarks.profileId, id), eq(drillBenchmarks.drill, "sprint20")));
+    }
+    const scout = await switchTestPersona(headers, "scout");
+    const get = () => scoutList(endpoint("/api/v1/scout/players?drill=sprint20", scout));
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    try {
+      const first = await get();
+      expect(first.status).toBe(200);
+      const data = (await first.json()).data;
+      expect(data.map((item: { id: string }) => item.id)).toEqual([orderedIds[1], orderedIds[2], orderedIds[0]]);
+      expect(data.map((item: { scores: { percentile: number }[] }) => item.scores[0].percentile)).toEqual([75.49, 75.49, 74.51]);
+      for (let i = 1; i < 60; i++) expect((await get()).status).toBe(200);
+      const limited = await get();
+      expect(limited.status).toBe(429);
+      expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+    } finally {
+      now.mockRestore();
+    }
+  }, 20_000);
+
+  it("rejects duplicate active consent and keeps synthetic PII and request contents out of audit rows", async () => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const { profile } = await playerIn(workspaceId, "MN");
+    const [current] = await getDb().select().from(guardianConsents).where(eq(guardianConsents.profileId, profile.id));
+    await expect(getDb().insert(guardianConsents).values({ ...current, id: randomUUID(), version: 2 }))
+      .rejects.toMatchObject({ cause: { message: expect.stringMatching(/UNIQUE constraint failed/i) } });
+    await expect(getDb().insert(guardianConsents).values({ ...current, id: randomUUID(), version: 0, revokedAt: Date.now() }))
+      .rejects.toMatchObject({ cause: { message: expect.stringMatching(/CHECK constraint failed/i) } });
+    const path = `/api/v1/players/${profile.id}/benchmarks`;
+    const contact = "regression-contact@example.invalid";
+    const marker = "synthetic-private-request-marker";
+    const [user] = await getDb().select().from(users).where(eq(users.id, profile.guardianUserId));
+    const form = new FormData();
+    form.set("video", new Blob([marker], { type: "video/webm" }), "synthetic.webm");
+    const options = { method: "POST", headers: { ...headers, origin } };
+    expect((await benchmark(new Request(origin + path, { ...options, body: form }), idParams(profile.id))).status).toBe(415);
+    expect((await benchmark(endpoint(path, headers, "POST", { ...offlineBody, email: contact, dob: profile.dob, note: marker }),
+      idParams(profile.id))).status).toBe(400);
+    const keyed = { ...headers, "idempotency-key": randomUUID() };
+    const save = (body: object) => benchmark(endpoint(path, keyed, "POST", body), idParams(profile.id));
+    expect((await save(offlineBody)).status).toBe(201);
+    expect((await save(offlineBody)).status).toBe(200);
+    expect((await save({ ...offlineBody, rawValue: 3600 })).status).toBe(409);
+    const rows = await getDb().select().from(auditLogs).where(eq(auditLogs.workspaceId, workspaceId));
+    expect(rows.filter(({ eventCode }) => eventCode === "capture.benchmark_saved")).toHaveLength(1);
+    const audit = JSON.stringify(rows);
+    for (const value of [profile.dob, user.email, contact, marker, keyed["idempotency-key"], "qualitySummary", "rawValue"]) {
+      expect(audit).not.toContain(value);
+    }
+  });
+});
+
 describe("scout and trust workflows", () => {
   it("scopes all three trust pathways and activates squad evidence at 12 votes with eight affirmatives", async () => {
     const { workspaceId, headers } = await workspaceFixture();
@@ -346,6 +520,11 @@ describe("scout and trust workflows", () => {
       .where(and(eq(playerProfiles.workspaceId, workspaceId), eq(users.name, "Synthetic roster guardian")));
     const password = randomBytes(28).toString("hex");
     const hash = await hashPassword(password);
+    const conflict = await getDb().select({ id: playerProfiles.id }).from(playerProfiles).where(and(
+      eq(playerProfiles.workspaceId, workspaceId), eq(playerProfiles.guardianUserId, profile.guardianUserId),
+      eq(playerProfiles.stateCode, "KL")));
+    expect((await vote(endpoint(votePath, guardian, "POST", { voterProfileId: conflict[0].id, decision: "affirm" }),
+      idParams(data.id))).status).toBe(404);
     for (const [i, member] of voters.entries()) {
       const voter = await fixtureLogin(member.userId, member.email, password, hash);
       const result = await vote(endpoint(votePath, voter, "POST", { voterProfileId: member.id, decision: i < 8 ? "affirm" : "decline" }), idParams(data.id));

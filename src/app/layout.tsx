@@ -20,7 +20,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <Link className="nav-link" href="/demo">Contest demo</Link>
           </div>
         </header>
-        <main id="main">{children}</main>
+        <main id="main" tabIndex={-1}>{children}</main>
         <footer className="shell footer">ScoutBharat <span>Grassroots football, India</span></footer>
       </body>
     </html>
