@@ -1,23 +1,17 @@
 import Link from "next/link";
+import { StadiumShowcase } from "@/components/stadium-showcase";
 
 export default function Home() {
   return (
     <div className="shell">
-      <section className="home-hero">
+      <section className="home-hero matchday-hero">
         <div className="hero-copy">
+          <p className="hero-kicker"><span aria-hidden="true" /> Grassroots football · India</p>
           <h1>Every ground<br />has talent.</h1>
-          <p>A football passport for players across India, from school grounds to district trials.</p>
+          <p>From school grounds to district trials. Standardised drills give players a way to show what they can do, even without a club connection.</p>
           <Link href="/demo" className="button button-primary">Explore the contest demo</Link>
         </div>
-        <figure className="pitch-figure">
-          <div className="pitch-drawing" aria-hidden="true">
-            <div className="pitch-line pitch-left" /><div className="pitch-line pitch-right" />
-            <div className="pitch-line pitch-half" /><div className="pitch-circle" />
-            <span className="chalk-marker marker-start" /><span className="chalk-marker marker-finish" />
-            <span className="sprint-line" />
-          </div>
-          <figcaption><span>20 m sprint</span><span>Illustrative drill setup</span></figcaption>
-        </figure>
+        <StadiumShowcase />
       </section>
       <section className="benchmarks" aria-labelledby="references">
         <h2 id="references">Initial Synthetic Calibration References</h2>

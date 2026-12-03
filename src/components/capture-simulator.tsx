@@ -1,17 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { gestureLabels, type BenchmarkCommand, type GestureCode } from "@/contracts/benchmarks";
 import { drillLabels, protocolVersion, referenceHeading, type Drill } from "@/domain/benchmarks";
 import { ballScaleErrorBp, gravityFit } from "@/domain/trust";
 import { contextRevision, prepareOfflineShell, queueCapture, setContext, syncOutbox } from "@/features/offline";
 import { fixtureQuality, localGestures, measurements } from "../../public/offline/fixtures.js";
+import { BenchmarkRadar } from "./benchmark-radar";
+import { PlayerCard, type CardScore } from "./player-card";
+import { PhysicsPitch } from "./physics-pitch";
 
 type Context = Parameters<typeof queueCapture>[0];
 type Challenge = { id: string; nonce: string; gestures: GestureCode[]; expiresAt: string };
 type Prompt = { labels: string[]; challenge?: Challenge };
 
-export function CaptureSimulator({ context, csrfToken }: { context: Context; csrfToken: string }) {
+export function CaptureSimulator({ context, csrfToken, player, scores }: {
+  context: Context; csrfToken: string; player: { initials: string; bracket: string; position: string; hub: string };
+  scores: CardScore[];
+}) {
+  const router = useRouter();
   const [drill, setDrill] = useState<Drill>("sprint20");
   const [ready, setReady] = useState(false);
   const [offlineReady, setOfflineReady] = useState(false);
@@ -19,6 +27,8 @@ export function CaptureSimulator({ context, csrfToken }: { context: Context; csr
   const [anomaly, setAnomaly] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [latest, setLatest] = useState<CardScore | null>(null);
+  const displayScores = latest ? [...scores.filter((score) => score.drill !== latest.drill), latest] : scores;
   const syncLock = useRef(false);
   const { account, profileId, consentVersion, expiresAt } = context;
 
@@ -43,7 +53,11 @@ export function CaptureSimulator({ context, csrfToken }: { context: Context; csr
       try {
         const result = await syncOutbox();
         if (!active) return;
-        if (result.synced) setMessage("Synced. Offline attempts keep their offline_queued confidence.");
+        if (result.synced) {
+          setMessage("Synced. Open the passport for the current result.");
+          setLatest(null);
+          router.refresh();
+        }
         if (result.status === "session_expired") setMessage("Sync paused. Reopen your guardian session.");
         if (result.status === "consent_paused") setMessage("Sync paused. Capture consent changed.");
       } catch {
@@ -62,7 +76,7 @@ export function CaptureSimulator({ context, csrfToken }: { context: Context; csr
       window.removeEventListener("focus", sync);
       window.clearInterval(timer);
     };
-  }, [account, profileId, consentVersion, expiresAt, csrfToken]);
+  }, [account, profileId, consentVersion, expiresAt, csrfToken, router]);
 
   async function send(operation: string, body: object, mutationId?: string) {
     const response = await fetch(`/api/v1/players/${profileId}/${operation}`, {
@@ -84,8 +98,12 @@ export function CaptureSimulator({ context, csrfToken }: { context: Context; csr
     syncLock.current = true;
     try {
       const result = await syncOutbox({ resumeSession: true });
+      if (result.synced) {
+        setLatest(null);
+        router.refresh();
+      }
       switch (result.status) {
-        case "synced": setMessage("Synced. Offline attempts keep their offline_queued confidence."); break;
+        case "synced": setMessage("Synced. Open the passport for the current result."); break;
         case "offline": setMessage("Still offline. Saved attempts stay on this device."); break;
         case "consent_paused": setMessage("Sync paused. Capture consent changed."); break;
         case "session_expired": setMessage("Sync paused. Reopen your guardian session."); break;
@@ -124,10 +142,12 @@ export function CaptureSimulator({ context, csrfToken }: { context: Context; csr
         challengeId: prompt.challenge.id, nonce: prompt.challenge.nonce } };
       setAttempt(pending);
       const result = await send("benchmarks", pending.command, pending.id);
+      setLatest({ drill: result.drill, percentile: result.percentile, tier: result.tier });
       setMessage(result.tier === "flagged_retest" ? "flagged_retest · Scale check needs a retest."
         : "review_ready · Synthetic attempt saved.");
     } else {
       await queueCapture(context, { ...fields, captureMode: "offline" });
+      setLatest({ drill, percentile: null, tier: "offline_queued" });
       setMessage("Saved on this device · offline_queued");
     }
     setAttempt(null);
@@ -147,21 +167,24 @@ export function CaptureSimulator({ context, csrfToken }: { context: Context; csr
   }
 
   return (
-    <section className="capture-panel" aria-labelledby="capture-setup">
+    <div className="studio-grid">
+    <section className="capture-panel dugout" aria-labelledby="capture-setup">
       <h2 id="capture-setup">Set up the drill</h2>
       <p>Mark the course, clear the running area, and keep both ends in view. This demo simulates measurements and uses no camera.</p>
       <label className="capture-check"><input type="checkbox" checked={ready} disabled={busy}
         onChange={(event) => { setReady(event.target.checked); setPrompt(null); setAttempt(null); }} /> Course marked and clear</label>
-      <label htmlFor="drill-choice">Drill</label>
-      <select id="drill-choice" value={drill} disabled={busy}
-        onChange={(event) => { setDrill(event.target.value as Drill); setPrompt(null); setAttempt(null); }}>
-        {Object.entries(drillLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-      </select>
+      <fieldset className="drill-picker" disabled={busy}><legend>Drill</legend>
+        {(Object.keys(drillLabels) as Drill[]).map((value, index) => <label key={value}>
+          <input type="radio" name="drill-choice" checked={value === drill} onChange={() => {
+            setDrill(value); setPrompt(null); setAttempt(null);
+          }} /><span><span aria-hidden="true">0{index + 1} </span>{drillLabels[value]}</span>
+        </label>)}
+      </fieldset>
       <button type="button" className="button button-primary" disabled={!ready || busy}
         onClick={() => { setAttempt(null); void run(preparePrompt); }}>Show liveness gestures</button>
       {prompt && <div className="capture-gestures">
         <h3>Gesture sequence</h3>
-        <ol>{prompt.labels.map((label) => <li key={label}>{label}</li>)}</ol>
+        <ol className="gesture-cues">{prompt.labels.map((label) => <li key={label}>{label}</li>)}</ol>
         <label className="capture-check"><input type="checkbox" checked={anomaly} disabled={busy || attempt !== null}
           onChange={(event) => setAnomaly(event.target.checked)} /> Simulate a scale anomaly</label>
         <button type="button" className="button button-persona" disabled={busy} onClick={() => void run(save)}>Save synthetic attempt</button>
@@ -170,7 +193,15 @@ export function CaptureSimulator({ context, csrfToken }: { context: Context; csr
       <p>{offlineReady ? "Offline capture ready on this device." : "Preparing offline capture where supported."}</p>
       {offlineReady && <button type="button" className="text-button" disabled={busy}
         onClick={() => void run(syncNow)}>Sync now</button>}
-      <h3>{referenceHeading}</h3>
+      <p className="fixture-note">{referenceHeading}</p>
     </section>
+    <section className="studio-preview" aria-label="Live drill preview">
+      <PhysicsPitch drill={drill} />
+      <div className="studio-scoreboard">
+        <PlayerCard {...player} scores={displayScores} compact />
+        <BenchmarkRadar scores={displayScores} />
+      </div>
+    </section>
+    </div>
   );
 }

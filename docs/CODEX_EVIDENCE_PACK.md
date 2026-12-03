@@ -130,3 +130,13 @@ Verification on the reviewed revision passed lint, typecheck, **60 unit tests**,
 ### Stage 6 · Contest demo documentation
 
 GitHub Codex completed review of `751e57b7d4d0b6dbf9fe187fe06a93f0ae5c7e18` with zero findings. The evidence pack is the only file updated after that review. [Review request](https://github.com/Mannnishh/scoutbharat/pull/6#issuecomment-7374676196) · [Review receipt](https://github.com/Mannnishh/scoutbharat/pull/6#issuecomment-7374713600) · [Review summary](https://github.com/Mannnishh/scoutbharat/pull/6#issuecomment-7374681023)
+
+### Football-first UI overhaul
+
+Model recorded as **GPT-6.2 Sol (High)**. Consulted `frontend-design`, `tailwind-design-system`, `find-animation-opportunities`, `improve-animations`, `next-best-practices`, `security-best-practices`, `code-simplification`, `vitest` and `playwright-best-practices`.
+
+- Added an original stadium and player card system, Matchday navigation, a Guardian card builder, an interactive drill studio, a passport provenance timeline, and updated scout, invite and appeal views. Typography uses two same-origin Barlow WOFF2 faces.
+- The motion audit kept feedback on press, pitch selection, card tilt, and the drill path. Decorative flag motion runs once, layout stays stable, and reduced motion disables decorative animation and tilt. No 3D runtime or external font host is present.
+- The new guardian-only endpoint accepts fictional presets, derives DOB on the server, and creates at most three private profiles per workspace. The API uses same-origin and CSRF checks, rate limiting, fresh authorization and transaction-scoped audit. New cards start without evidence. School and squad actions stay attached to the assigned teacher or eligible voter. Teacher access to protected passport data remains blocked.
+
+Verification passed with a clean lockfile install, lint, typecheck, **61 unit tests**, **27 SQLite integration tests**, **6 Chromium tests**, the standalone production build, and npm audit with zero vulnerabilities. Chromium measured **205,020 bytes** on the initial landing load including both fonts (200.2 KiB of the 250 KiB budget). It also checked 320, 360 and 768 px overflow, same-origin traffic, offline sync, reduced motion, the custom player flow, the teacher action, and A4 printing. Physical-device motion and cross-browser offline behavior remain unverified.

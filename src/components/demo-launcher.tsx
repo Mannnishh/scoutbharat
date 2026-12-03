@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { personas, personaDetails, type DemoSession, type Persona } from "@/contracts/demo";
 import { setContext } from "@/features/offline";
 
 const subscribeToHydration = () => () => {};
 
-export function DemoLauncher({ initialSession }: { initialSession: DemoSession | null }) {
+function useDemoActions(initialSession: DemoSession | null) {
   const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const [session, setSession] = useState(initialSession);
   const [busy, setBusy] = useState(false);
@@ -60,6 +59,26 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
     }
   }
 
+  return { hydrated, session, busy, message, select, close, launch, run };
+}
+
+export function MatchdayControls({ initialSession }: { initialSession: DemoSession }) {
+  const { hydrated, session, busy, message, select, close, run } = useDemoActions(initialSession);
+  return <details className="matchday-switch">
+    <summary>Switch or sign out</summary>
+    <div>
+      {personas.filter((persona) => persona !== session?.persona).map((persona) => (
+        <button key={persona} type="button" className="text-button" disabled={!hydrated || busy}
+          onClick={() => void run(() => select(persona))}>Switch to {personaDetails[persona].label}</button>
+      ))}
+      <button type="button" className="text-button" disabled={!hydrated || busy} onClick={() => void run(close)}>End this session</button>
+      <p role="status">{message}</p>
+    </div>
+  </details>;
+}
+
+export function DemoLauncher({ initialSession }: { initialSession: DemoSession | null }) {
+  const { hydrated, session, busy, message, select, close, launch, run } = useDemoActions(initialSession);
   return (
     <section className="launcher" aria-label="Demo workspace" aria-busy={busy}>
       {!session ? (
@@ -80,14 +99,6 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
             ))}
           </div>
           <button type="button" className="text-button" disabled={!hydrated || busy} onClick={() => void run(close)}>Sign out of demo</button>
-          {!busy && <>
-            {session.persona === "guardian" && <p><Link href="/capture" prefetch={false} className="nav-link">Capture a drill</Link></p>}
-            <nav className="workflow-links" aria-label="Workspace tools">
-              {session.persona === "scout" && <Link href="/scout" prefetch={false}>Scout Radar</Link>}
-              {session.persona !== "teacher" && <Link href="/invites" prefetch={false}>Trial invites</Link>}
-              {session.persona === "guardian" && <Link href="/appeals" prefetch={false}>Appeals</Link>}
-            </nav>
-          </>}
         </>
       )}
       <p className="launcher-status" role="status">{message}</p>

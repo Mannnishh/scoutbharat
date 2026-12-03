@@ -22,6 +22,7 @@ import { provisionDemo } from "@/server/data/demo";
 import { fixtureQuality } from "../../public/offline/fixtures.js";
 import { getAuth } from "@/server/auth/auth";
 import { resolveWorkspaceIdentity } from "@/server/auth/demo-session";
+import { POST as createProspect } from "@/app/api/v1/demo/prospects/route";
 import { changeConsent, playerActor } from "@/server/data/players";
 import { createInvite } from "@/server/data/invites";
 import { workflowActor } from "@/server/data/workflow-access";
@@ -325,6 +326,42 @@ async function privilegedFixture(workspaceId: string, role: "admin" | "verified_
 }
 
 describe("contest release isolation", () => {
+  it("creates only private synthetic guardian prospects and enforces role, origin, CSRF and quota", async () => {
+    const local = await workspaceFixture();
+    const foreign = await workspaceFixture();
+    const path = "/api/v1/demo/prospects";
+    const draft = { initials: "T.R.", bracket: "U-19", position: "GK", hub: "gumla" };
+    const submit = (as: Record<string, string>, body: object = draft) => createProspect(endpoint(path, as, "POST", body));
+    expect((await submit({})).status).toBe(401);
+    expect((await submit({ ...local.headers, origin: "https://other.invalid" })).status).toBe(403);
+    expect((await submit({ ...local.headers, "x-csrf-token": foreign.headers["x-csrf-token"] })).status).toBe(403);
+    expect((await submit(local.headers, { ...draft, dob: "2008-01-01" })).status).toBe(400);
+    expect((await createProspect(endpoint(path, { ...local.headers, "content-type": "video/webm" }, "POST", draft))).status).toBe(415);
+    const created = await submit(local.headers);
+    expect(created.status).toBe(201);
+    const { data } = await created.json();
+    expect(data).toEqual({ id: expect.any(String), ...draft });
+    const passportPath = "/api/v1/players/" + data.id;
+    const own = await passport(endpoint(passportPath, local.headers), idParams(data.id));
+    expect((await own.json()).data).toMatchObject({ initials: "T.R.", ageBand: "U-19", districtCode: "Gumla",
+      scores: [], consent: { scoutShareAllowed: false } });
+    expect((await passport(endpoint(passportPath, foreign.headers), idParams(data.id))).status).toBe(404);
+    const audit = await getDb().select().from(auditLogs).where(and(eq(auditLogs.workspaceId, local.workspaceId),
+      eq(auditLogs.eventCode, "demo.prospect_created")));
+    expect(audit).toHaveLength(1);
+    expect(JSON.stringify(audit)).not.toContain("Gumla");
+    expect((await submit(local.headers)).status).toBe(201);
+    expect((await submit(local.headers)).status).toBe(201);
+    expect((await submit(local.headers)).status).toBe(409);
+    expect((await submit(local.headers)).status).toBe(409);
+    expect((await submit(local.headers)).status).toBe(429);
+    const teacher = await switchTestPersona(local.headers, "teacher");
+    expect((await submit(teacher)).status).toBe(403);
+    const scout = await switchTestPersona(teacher, "scout");
+    expect((await submit(scout)).status).toBe(403);
+    expect((await passport(endpoint(passportPath, scout), idParams(data.id))).status).toBe(404);
+  });
+
   it("rejects pre-rotation authorizations at the write boundary", async () => {
     const { workspaceId, headers } = await workspaceFixture();
     const { profile } = await playerIn(workspaceId, "MN");

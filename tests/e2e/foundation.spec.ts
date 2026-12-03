@@ -22,7 +22,21 @@ test("landing links to the synthetic demo with secure headers and no model reque
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Explore the contest demo" })).toBeFocused();
   expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(360);
-  expect((await Promise.all(transfers)).reduce((total, bytes) => total + bytes, 0)).toBeLessThanOrEqual(250 * 1024);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const landingBytes = (await Promise.all(transfers)).reduce((total, bytes) => total + bytes, 0);
+  console.log(`Landing transfer: ${landingBytes} bytes`);
+  expect(requested.filter((url) => url.endsWith(".woff2"))).toHaveLength(2);
+  expect(landingBytes).toBeLessThanOrEqual(250 * 1024);
+  await page.getByRole("button", { name: "Illinois Agility" }).click();
+  await expect(page.getByText("The same cone layout", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Gumla" }).click();
+  await expect(page.getByText("Gumla, Jharkhand")).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await page.locator(".stadium-route").evaluate((line) => getComputedStyle(line).animationName)).toBe("none");
+  for (const width of [320, 360, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
   await page.getByRole("link", { name: "Explore the contest demo" }).click();
   await expect(page.getByRole("heading", { name: "Contest demo" })).toBeVisible();
   const demo = await page.request.get("/demo");
@@ -38,6 +52,32 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
   await page.goto("/demo");
   await expect(page.getByText("Synthetic profiles only.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Start demo workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Playing as Guardian" })).toBeVisible();
+  const builder = page.getByRole("form", { name: "Synthetic player card builder" });
+  await builder.getByLabel("Fictional initials").selectOption("T.R.");
+  await builder.getByLabel("Age bracket").selectOption("U-19");
+  await builder.getByLabel("Position").selectOption("GK");
+  await builder.getByLabel("District hub").selectOption("gumla");
+  await expect(page.getByRole("heading", { name: "T.R. U-19 · GK" })).toBeVisible();
+  await builder.getByRole("button", { name: "Save synthetic player" }).click();
+  await builder.getByRole("link", { name: "Open new player passport" }).click();
+  await expect(page.getByRole("heading", { name: "Synthetic passport" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Matchday workspace" })).toBeVisible();
+  await page.getByRole("link", { name: "Capture another drill" }).click();
+  for (const width of [320, 360, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.getByRole("radio", { name: "Illinois agility shuttle" }).check();
+  await expect(page.getByRole("heading", { name: "Pitch telemetry" })).toBeVisible();
+  await expect(page.getByText("22 cm", { exact: true })).toBeVisible();
+  await page.getByText("Switch or sign out", { exact: true }).click();
+  await page.getByRole("button", { name: "Switch to PT teacher" }).click();
+  await expect(page.getByRole("heading", { name: "Playing as PT teacher" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Teacher endorsement desk" })).toBeVisible();
+  await page.getByRole("button", { name: "Record school endorsement" }).click();
+  await expect(page.getByText("School endorsement recorded.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Guardian", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Playing as Guardian" })).toBeVisible();
   const teacher = page.getByRole("button", { name: "PT teacher" });
   await expect(teacher).toBeEnabled();

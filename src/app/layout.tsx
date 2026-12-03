@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { connection } from "next/server";
+import { resolveDemoSession } from "@/server/auth/demo-session";
+import { MatchdayNav } from "@/components/matchday-nav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,6 +13,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection();
+  const session = await resolveDemoSession(await headers()).catch(() => null);
   return (
     <html lang="en">
       <body>
@@ -19,6 +23,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <Link className="wordmark" href="/" aria-label="ScoutBharat home"><span aria-hidden="true" />ScoutBharat</Link>
             <Link className="nav-link" href="/demo">Contest demo</Link>
           </div>
+          {session && <MatchdayNav session={session.projection} />}
         </header>
         <main id="main" tabIndex={-1}>{children}</main>
         <footer className="shell footer">ScoutBharat <span>Grassroots football, India</span></footer>
