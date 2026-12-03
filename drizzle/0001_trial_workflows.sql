@@ -1,0 +1,1 @@
+ALTER TABLE `player_profiles` ADD `school_udise_code` text;

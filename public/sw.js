@@ -1,6 +1,6 @@
-const version = "scoutbharat-offline-v1";
+const version = "scoutbharat-offline-v2";
 const shell = "/offline/index.html";
-const assets = [shell, "/offline/offline.css", "/offline/page.js", "/offline/store.js", "/offline/fixtures.js"];
+const assets = [shell, "/offline/offline.css", "/offline/page.js", "/offline/store.js", "/offline/fixtures.js", "/offline/dossier-engine.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(version).then((cache) => cache.addAll(assets)).then(() => self.skipWaiting()));

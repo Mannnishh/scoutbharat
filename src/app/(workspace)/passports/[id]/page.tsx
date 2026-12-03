@@ -22,9 +22,10 @@ export default async function PassportPage({ params }: { params: Promise<{ id: s
     <div className="shell capture-layout">
       <header><h1>Synthetic passport</h1><p>{passport.initials} · {passport.ageBand} · {passport.position}</p></header>
       {passport.consent?.captureAllowed && <Link href="/capture">Capture another drill</Link>}
+      <p><Link href={`/dossiers/${passport.id}/print`}>Open tactical dossier</Link></p>
       <BenchmarkRadar scores={passport.scores} />
       {passport.scores.some((score) => score.tier === "flagged_retest")
-        && <p>A flagged result needs a retest. It is omitted from the comparison.</p>}
+        && <p>A flagged result needs a retest. It is omitted from the comparison. <Link href="/appeals">View appeal options</Link></p>}
     </div>
   );
 }

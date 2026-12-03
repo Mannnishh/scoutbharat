@@ -15,7 +15,7 @@ Model labels are recorded as supplied for this build log. The commit SHAs identi
 |---|---|---|---|---|
 | 1. Understand | Approved | GPT-6.2 Sol (High) — domain benchmarks, anti-fraud design and DPDP child privacy have high architectural impact. | Primary-source research and the project `security-best-practices` skill, including the browser JavaScript, React and Next.js security references. Artifacts are [Stage 1 Understand](STAGE_1_UNDERSTAND.md) and this evidence pack. | Owner approved synthetic-only public demo, U-19 coverage, offline/retest/appeal tiers and the no-LLM stack. Stage 2 records the changed decisions. Field results, legal clearance, free-tier operations and implementation controls remain unverified. |
 | 2. Plan | Approved | GPT-6.2 Sol (High) — auth, offline evidence, data model and trust decisions govern multiple implementation stages. | Referenced `next-best-practices`, `security-best-practices`, `better-auth-best-practices`, `frontend-design`, `tailwind-design-system`, `code-simplification`, `vitest`, and `playwright-best-practices`. Delivered [Stage 2 Plan](STAGE_2_PLAN.md), [AGENTS.md](../AGENTS.md) and this update. | Owner approved 24-hour workspaces, shared U-19 anchors, trust tiers and the online/offline CSP split. Artifact SHA recorded below. |
-| 3. Build | 3A merged · 3B implemented for review | GPT-6.2 Sol (High) — workspace isolation, capture integrity, and offline replay govern downstream scout visibility. | Next.js foundation, synthetic auth, [Drizzle migration](../drizzle/0000_foundation.sql), benchmark and trust domain, capture APIs, IndexedDB outbox, and capture/passport interfaces. | PR #1 review and Stage 3B verification recorded below. Stage 3C remains pending. |
+| 3. Build | 3A and 3B merged · 3C implemented for review | GPT-6.2 Sol (High) — workspace isolation, capture integrity and independent trust decisions govern scout visibility. | Next.js foundation, synthetic auth, benchmark and trust engines, offline capture, Scout Radar, printable dossiers and trial workflows. | Stage-specific verification recorded below. |
 | 4. Test | Pending | — | — | — |
 | 5. Review | Pending | — | — | — |
 | 6. Document | Pending | — | — | — |
@@ -64,3 +64,32 @@ Model **GPT-6.2 Sol (High)**. The scope combines deterministic benchmark math wi
 - GitHub Codex review of `999e340` raised one P2 finding. A connected retake could not link to an offline attempt. The follow-up allows that link for the same player and drill, preserves the original confidence, and prevents a second replacement. [Review finding](https://github.com/Mannnishh/scoutbharat/pull/2#discussion_r4767606492)
 
 The contest capture flow uses deterministic synthetic samples and never opens a camera. Field accuracy, device calibration, hosted Turso behavior and cross-browser offline behavior have not been validated.
+
+### Stage 3C · Scout Radar, dossiers and trial trust workflows
+
+Model **GPT-6.2 Sol (High)**. Used `next-best-practices`, `security-best-practices`, `frontend-design`, `tailwind-design-system`, `code-simplification`, `vitest` and `playwright-best-practices`. PR #2 was merged at `4a8a79b` before Stage 3C branched.
+
+- Added the [pure dossier engine](../src/domain/dossier.ts) and generated the same rules for the static offline shell. The printable view fetches a fresh authorized passport and hands only bracket, position and evidence to the rules. A4 print uses grayscale and synthetic provenance, with no private identity or media rendered.
+- Seeded synthetic prospects across Manipur, Kerala, Goa, West Bengal and Jharkhand. Scout Radar filters consented evidence and binds signed cursors to the scout and filters. Use the demo's scout persona to invite a prospect and switch to the guardian to respond.
+- Added school, squad and solo endorsements, private quorum votes, invitation state transitions and independent appeals. Added [the SQL migration](../drizzle/0001_trial_workflows.sql) for the private school assignment field. Votes and claims do not affect percentile computation.
+- The local audit checked consent and workspace expiry on writes, same-academy invite access, signed cursors, CSRF, private vote responses, and distinct reviewer identities. Chromium exposed stale Next.js route payloads after a persona change. Auth transitions now discard those payloads by navigating to a fresh document and clearing the scoped outbox. The admin endpoints require `SCOUTBHARAT_LOCAL_ADMIN=1`, a local SQLite database, loopback origin, dev/test runtime and an existing verified reviewer session. The public contest personas have no reviewer login.
+- Verified with lint, typecheck, 25 unit tests, 13 SQLite integration tests, 5 Chromium tests, the standalone production build, and npm audit. Hosted Turso and non-Chromium print behavior remain unverified.
+
+### PR #3 review — 3 December 2026
+
+GitHub Codex reviewed `142886f` and raised two P1 findings in the local admin workflow. [Original review](https://github.com/Mannnishh/scoutbharat/pull/3#pullrequestreview-6165262659)
+
+| Finding | Resolution |
+|---|---|
+| Exclude the original adjudicator from appeal review. [Finding](https://github.com/Mannnishh/scoutbharat/pull/3#discussion_r4781203922) | Appeals identify the current decision through its audit event. The decision author cannot begin or resolve the related appeal. |
+| Bind restoration authority to the current disputed decision. [Finding](https://github.com/Mannnishh/scoutbharat/pull/3#discussion_r4781203928) | Restoration atomically consumes an upheld appeal for the current decision only. The [migration](../drizzle/0002_bind_appeal_decisions.sql) recovers prior administrative decisions from their scoped audit events. |
+
+SQLite integration tests cover both findings for benchmark flags and endorsement suspensions. A separate reviewer can uphold and apply a current appeal. A later dispute requires a new appeal.
+
+The follow-up review on `3be33c1` raised one P2 finding. An upheld appeal could not restore a revoked endorsement. Restoration now accepts a decision-bound appeal for a revocation, preserves any earlier suspension and returns a previously pending squad claim to quorum voting. Reinstating an attestation requires a currently verified issuer and no replacement claim. [Review request](https://github.com/Mannnishh/scoutbharat/pull/3#issuecomment-7372403408) · [Finding](https://github.com/Mannnishh/scoutbharat/pull/3#discussion_r4781938524)
+
+The review on `5f8ac36` raised one P2 finding. An upheld appeal could leave an active school endorsement's grade mismatch in place. An independent review now authorizes a one-time correction to `unavailable` while preserving the endorsement's active state. Any separate sanction has its own appeal. [Review request](https://github.com/Mannnishh/scoutbharat/pull/3#issuecomment-7372545883) · [Finding](https://github.com/Mannnishh/scoutbharat/pull/3#discussion_r4782006150)
+
+The final `@codex review` completed on `ad8185b0f3b4925aced858d78924507425840f2e` with zero findings. All four earlier threads were resolved. The evidence update is the only change after the reviewed commit. [Final review request](https://github.com/Mannnishh/scoutbharat/pull/3#issuecomment-7372672690) · [Final review receipt](https://github.com/Mannnishh/scoutbharat/pull/3#issuecomment-7372721723) · [Review summary](https://github.com/Mannnishh/scoutbharat/pull/3#issuecomment-7370795420)
+
+Verification passed on the reviewed code with a clean lockfile install, lint, typecheck, 25 unit tests, 19 SQLite integration tests, 5 Chromium tests and the production build. The npm audit reported zero vulnerabilities. In-memory SQLite checks also verified both migrations' backfills against scoped legacy audit history.

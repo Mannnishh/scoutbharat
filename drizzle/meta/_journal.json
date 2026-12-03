@@ -8,6 +8,27 @@
       "when": 1796135006934,
       "tag": "0000_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796281490644,
+      "tag": "0001_trial_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796286426245,
+      "tag": "0002_bind_appeal_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796286988044,
+      "tag": "0003_appeal_revoked_endorsements",
+      "breakpoints": true
     }
   ]
 }

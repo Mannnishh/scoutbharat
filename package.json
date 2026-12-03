@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "npm run db:migrate && next dev --webpack --hostname localhost",
+    "predev": "npm run build:offline",
     "start": "next start",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
@@ -12,7 +13,9 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
-    "build": "next build --webpack"
+    "prebuild": "npm run build:offline",
+    "build": "next build --webpack",
+    "build:offline": "node scripts/build-offline-dossier.mjs"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.29",
