@@ -18,7 +18,7 @@ Model labels are recorded as supplied for this build log. The commit SHAs identi
 | 3. Build | 3A–3C merged | GPT-6.2 Sol (High) — workspace isolation, capture integrity and independent trust decisions govern scout visibility. | Next.js foundation, synthetic auth, benchmark and trust engines, offline capture, Scout Radar, printable dossiers and trial workflows. | Stage-specific verification recorded below. |
 | 4. Test | Approved | GPT-6.2 Sol (Medium) — system contracts and core logic are settled. This stage expands deterministic coverage against the approved release matrix. | `vitest`, `playwright-best-practices`, `security-best-practices`. See the [Stage 4 test matrix](STAGE_4_TEST_MATRIX.md). | Local SQLite and Chromium. Browser and deployment gaps are recorded in the matrix. |
 | 5. Review | Approved | GPT-6.2 Sol (High) — safeguarding, adversarial authorization and evidence integrity cross storage and service boundaries. | `security-best-practices`, `better-auth-best-practices`, `next-best-practices` and `code-simplification`. See the [Stage 5 audit](STAGE_5_REVIEW.md). | Reviewed locally against the synthetic contest scope. The final Codex review had zero findings. Provider and device assumptions are recorded in the audit. |
-| 6. Document | Pending | — | — | — |
+| 6. Document | Implemented for review | GPT-6.2 Sol (Light) · Synthesized verified repository artifacts and operating facts. | [README](../README.md), [architecture SVG](architecture.svg), [deployment runbook](STAGE_6_DOCUMENT.md) and this evidence update. | Verified repository paths, routes, npm scripts, Markdown links, SVG XML and the documentation-only diff. Hosted steps are pending Stage 7. |
 | 7. Ship | Pending | — | — | — |
 | 8. Automate | Pending | — | — | — |
 

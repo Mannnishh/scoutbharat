@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 625" role="img" aria-labelledby="title description">
+  <title id="title">ScoutBharat contest architecture</title>
+  <desc id="description">Synthetic capture can run in the browser offline. IndexedDB queues an aggregate for foreground sync to the protected App Router API. Server scope checks and pure benchmark rules govern SQLite writes. Authorized scout views use the stored results to render an A4 dossier.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#D9F3C4"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="625" rx="18" fill="#101D19"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="36" y="55" fill="#F5F4EC" font-size="33" font-weight="700">ScoutBharat contest architecture</text>
+    <text x="36" y="86" fill="#A1B7AB" font-size="18">Synthetic capture → scoped benchmark → scout dossier</text>
+    <g fill="#1D3028" stroke="#A1B7AB" stroke-width="1.5">
+      <rect x="36" y="124" width="444" height="120" rx="9"/>
+      <rect x="560" y="124" width="444" height="120" rx="9"/>
+      <rect x="36" y="296" width="968" height="62" rx="9" stroke="#F2B875"/>
+      <rect x="36" y="408" width="444" height="120" rx="9"/>
+      <rect x="560" y="408" width="444" height="120" rx="9"/>
+    </g>
+    <g fill="#D9F3C4" font-size="20" font-weight="700">
+      <text x="56" y="156">App Router UI</text>
+      <text x="580" y="156">Offline browser</text>
+      <text x="56" y="442">Authenticated data access</text>
+      <text x="580" y="442">Pure domain rules</text>
+    </g>
+    <text x="56" y="334" fill="#F2B875" font-size="20" font-weight="700">src/proxy.ts</text>
+    <text x="205" y="334" fill="#F5F4EC" font-size="17">CSP boundary · Online nonces · Static offline policy</text>
+    <g fill="#F5F4EC" font-size="16">
+      <text x="56" y="183">src/app/(public)/ · Landing and persona launcher</text>
+      <text x="56" y="207">src/app/(workspace)/ · Capture, Radar and print</text>
+      <text x="580" y="183">src/features/offline/ · IndexedDB aggregate outbox</text>
+      <text x="580" y="207">public/sw.js · Caches the public shell and assets</text>
+      <text x="56" y="469">src/server/ · Better Auth, scope and consent</text>
+      <text x="56" y="494">src/db/ · Drizzle, local SQLite or remote LibSQL</text>
+      <text x="580" y="469">src/domain/ · Percentiles, trust and dossier rules</text>
+      <text x="580" y="494">Versioned synthetic references and fixed observations</text>
+    </g>
+    <g fill="none" stroke="#D9F3C4" stroke-width="2.5" marker-end="url(#arrow)">
+      <path d="M480 181H550"/>
+      <path d="M782 244V286"/>
+      <path d="M258 358V398"/>
+      <path d="M480 467H550"/>
+    </g>
+    <g fill="#A1B7AB" font-size="16">
+      <text x="793" y="274">Foreground sync</text>
+      <text x="270" y="387">Protected App Router API</text>
+      <text x="36" y="568">Server stores the scored aggregate. Authorized scout views read current consent and evidence.</text>
+      <text x="36" y="593">The dossier engine uses bracket, position and drill evidence. Print output shows synthetic provenance.</text>
+    </g>
+  </g>
+</svg>
