@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import type { scoutQuery } from "@/contracts/workflows";
 import { drillBenchmarks, guardianConsents, playerProfiles, workspaces } from "@/db/schema";
@@ -18,7 +18,7 @@ export async function findProspects(actor: WorkflowActor, filters: ScoutFilters,
   }).from(playerProfiles).innerJoin(workspaces, eq(workspaces.id, playerProfiles.workspaceId))
     .innerJoin(guardianConsents, and(eq(guardianConsents.profileId, playerProfiles.id), isNull(guardianConsents.revokedAt),
       eq(guardianConsents.guardianUserId, playerProfiles.guardianUserId), eq(guardianConsents.scoutShareAllowed, true)))
-    .innerJoin(drillBenchmarks, and(eq(drillBenchmarks.profileId, playerProfiles.id), ne(drillBenchmarks.tier, "flagged_retest")))
+    .innerJoin(drillBenchmarks, eq(drillBenchmarks.profileId, playerProfiles.id))
     .where(and(eq(playerProfiles.workspaceId, actor.workspaceId), eq(playerProfiles.visibility, "scouts"), isNull(playerProfiles.removedAt),
       filters.state ? eq(playerProfiles.stateCode, filters.state) : undefined,
       filters.district ? eq(playerProfiles.districtCode, filters.district) : undefined,
@@ -34,7 +34,7 @@ export async function findProspects(actor: WorkflowActor, filters: ScoutFilters,
   for (const row of latest.values()) {
     const year = new Date(row.createdAt + 330 * 60_000).getUTCFullYear();
     const band = ageBand(row.dob, `${year}-01-01`);
-    if (!band || (filters.band && band !== filters.band) || (filters.drill && row.drill !== filters.drill)
+    if (!band || row.tier === "flagged_retest" || (filters.band && band !== filters.band) || (filters.drill && row.drill !== filters.drill)
       || (filters.tier && row.tier !== filters.tier) || (filters.lowerConfidence !== "yes" && filters.tier !== "offline_queued" && row.tier === "offline_queued")
       || row.percentile === null || row.percentile < (filters.percentile ?? 0)) continue;
     const item = results.get(row.id) ?? { id: row.id, initials: row.initials, position: row.position,

@@ -39,7 +39,9 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
   await expect(page.getByText("Synthetic profiles only.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Start demo workspace" }).click();
   await expect(page.getByRole("heading", { name: "Playing as Guardian" })).toBeVisible();
-  await page.getByRole("button", { name: "PT teacher" }).click();
+  const teacher = page.getByRole("button", { name: "PT teacher" });
+  await expect(teacher).toBeEnabled();
+  await teacher.click();
   await expect(page.getByRole("heading", { name: "Playing as PT teacher" })).toBeVisible();
   await page.getByRole("button", { name: "Academy scout" }).click();
   await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();

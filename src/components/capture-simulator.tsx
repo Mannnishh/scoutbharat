@@ -29,7 +29,7 @@ export function CaptureSimulator({ context, csrfToken }: { context: Context; csr
         const revision = await contextRevision();
         const response = await fetch("/api/auth/get-session", { cache: "no-store" });
         const { data } = await response.json();
-        if (!active || data?.workspaceId !== account || data?.persona !== "guardian") return;
+        if (!active || data?.workspaceId !== account || data?.persona !== "guardian" || data.csrfToken !== csrfToken) return;
         if (!await setContext({ account, profileId, consentVersion, expiresAt }, revision)) return;
         await prepareOfflineShell();
         if (active) setOfflineReady(true);
@@ -62,7 +62,7 @@ export function CaptureSimulator({ context, csrfToken }: { context: Context; csr
       window.removeEventListener("focus", sync);
       window.clearInterval(timer);
     };
-  }, [account, profileId, consentVersion, expiresAt]);
+  }, [account, profileId, consentVersion, expiresAt, csrfToken]);
 
   async function send(operation: string, body: object, mutationId?: string) {
     const response = await fetch(`/api/v1/players/${profileId}/${operation}`, {

@@ -13,6 +13,57 @@ async function expectFits(page: Page, width: number) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 }
 
+test("a stale outbox sync preserves attempts queued for a newly active workspace", async ({ page }) => {
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const storeUrl = "/offline/store.js";
+    const fixturesUrl = "/offline/fixtures.js";
+    const { setContext, contextRevision, syncOutbox } = await import(storeUrl) as typeof import("../../public/offline/store.js");
+    const { fixtureQuality } = await import(fixturesUrl) as typeof import("../../public/offline/fixtures.js");
+    const initial = { account: crypto.randomUUID(), profileId: crypto.randomUUID(), consentVersion: 1,
+      expiresAt: new Date(Date.now() + 60_000).toISOString() };
+    const next = { ...initial, account: crypto.randomUUID(), profileId: crypto.randomUUID() };
+    await setContext(initial);
+    const revision = await contextRevision();
+    const id = crypto.randomUUID();
+    const original = IDBDatabase.prototype.transaction;
+    // Queue the other tab's writes ahead of the pruning transaction, after sync has read its old scope.
+    IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: Parameters<typeof original>) {
+      if (args[1] === "readwrite") {
+        IDBDatabase.prototype.transaction = original;
+        const switchTx = original.call(this, ["context", "outbox"], "readwrite");
+        switchTx.objectStore("context").put(next, "active");
+        switchTx.objectStore("context").put(revision + 1, "revision");
+        switchTx.objectStore("outbox").clear();
+        switchTx.objectStore("outbox").add({
+          id, account: next.account, profileId: next.profileId, attempts: 0, createdAt: Date.now(), retryAt: Date.now(),
+          command: { drill: "sprint20", rawValue: 3500, captureMode: "offline", protocolVersion: "contest-v1",
+            consentVersion: 1, qualitySummary: fixtureQuality },
+        });
+      }
+      return original.apply(this, args);
+    };
+    let status: string;
+    try {
+      status = (await syncOutbox()).status;
+    } finally {
+      IDBDatabase.prototype.transaction = original;
+    }
+    const retained = await new Promise<{ account: string } | undefined>((resolve, reject) => {
+      const open = indexedDB.open("scoutbharat-offline", 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const get = db.transaction("outbox").objectStore("outbox").get(id);
+        get.onsuccess = () => { db.close(); resolve(get.result); };
+        get.onerror = () => { db.close(); reject(get.error); };
+      };
+    });
+    return { status, retained: retained?.account === next.account };
+  });
+  expect(result).toEqual({ status: "account_changed", retained: true });
+});
+
 test("connected synthetic capture yields a review-ready result and accessible radar at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await startCapture(page);
@@ -33,6 +84,38 @@ test("offline reload preserves confidence on reconnect and pauses later sync aft
   await startCapture(page);
   const passport = await page.getByRole("link", { name: "Open synthetic passport" }).getAttribute("href");
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const storage = await page.evaluate(async () => {
+    const storeUrl = "/offline/store.js";
+    const fixturesUrl = "/offline/fixtures.js";
+    const { queueCapture, readContext } = await import(storeUrl) as typeof import("../../public/offline/store.js");
+    const { fixtureQuality } = await import(fixturesUrl) as typeof import("../../public/offline/fixtures.js");
+    const active = await readContext();
+    if (!active) throw new Error("Missing capture context.");
+    const command = { captureMode: "offline", protocolVersion: "contest-v1", consentVersion: active.consentVersion,
+      rawValue: 3500, drill: "sprint20", qualitySummary: { ...fixtureQuality, email: "synthetic@example.invalid" } };
+    const rejected = await queueCapture(active, command).then(() => false, () => true);
+    const cacheNames = (await caches.keys()).filter((name) => name.startsWith("scoutbharat-offline-"));
+    const cache = await caches.open(cacheNames[0]);
+    const shell = await cache.match("/offline/index.html");
+    return {
+      rejected, cacheNames, paths: (await cache.keys()).map((request) => new URL(request.url).pathname).sort(),
+      localEntries: localStorage.length, policy: shell?.headers.get("content-security-policy"),
+      contentType: shell?.headers.get("x-content-type-options"), referrer: shell?.headers.get("referrer-policy"),
+      permissions: shell?.headers.get("permissions-policy"),
+    };
+  });
+  expect(storage.rejected).toBe(true);
+  expect(storage.localEntries).toBe(0);
+  expect(storage.cacheNames).toHaveLength(1);
+  expect(storage.paths).toEqual(["/offline/dossier-engine.js", "/offline/fixtures.js", "/offline/index.html",
+    "/offline/offline.css", "/offline/page.js", "/offline/store.js"]);
+  for (const directive of ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'", "script-src 'self'"]) {
+    expect(storage.policy).toContain(directive);
+  }
+  expect(storage.policy).not.toContain("nonce-");
+  expect(storage.contentType).toBe("nosniff");
+  expect(storage.referrer).toBe("no-referrer");
+  expect(storage.permissions).toBe("camera=(), microphone=(), geolocation=()");
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Offline capture" })).toBeVisible();
@@ -55,6 +138,26 @@ test("offline reload preserves confidence on reconnect and pauses later sync aft
   await expect(page.getByRole("row", { name: /20 m sprint P70 offline_queued/ })).toBeVisible();
   await expectFits(page, 360);
 
+  await page.goto("/offline/index.html");
+  const courseRetests = await page.evaluate(async () => {
+    const storeUrl = "/offline/store.js";
+    const fixturesUrl = "/offline/fixtures.js";
+    const { queueCapture, readContext, syncOutbox } = await import(storeUrl) as typeof import("../../public/offline/store.js");
+    const { fixtureQuality } = await import(fixturesUrl) as typeof import("../../public/offline/fixtures.js");
+    const active = await readContext();
+    if (!active) throw new Error("Missing capture context.");
+    const queue = (courseErrorBp: number) => queueCapture(active, {
+      drill: "illinois", rawValue: 17_000, protocolVersion: "contest-v1", captureMode: "offline", consentVersion: active.consentVersion,
+      qualitySummary: { ...fixtureQuality, courseErrorBp },
+    });
+    await queue(501);
+    await queue(10_000);
+    const rejected = await queue(10_001).then(() => false, () => true);
+    return { rejected, ...(await syncOutbox()) };
+  });
+  expect(courseRetests).toEqual({ rejected: true, synced: 2, status: "synced" });
+  await page.goto(passport!);
+  await expect(page.getByRole("row", { name: /Illinois agility shuttle.*flagged_retest/ })).toBeVisible();
   await page.getByRole("link", { name: "Capture another drill" }).click();
   await expect(page.getByText("Offline capture ready on this device.")).toBeVisible();
   const session = await (await page.request.get("/api/auth/get-session")).json();

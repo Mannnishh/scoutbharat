@@ -164,7 +164,7 @@ export async function adjudicateBenchmark(actor: WorkflowActor, id: string, comm
     if (flagging) await discrepancy(tx, actor, profile.id, command.inviteId);
     else await consumeRestoration(tx, profile.id, command.appealId, "benchmark", id, record.disputedDecisionId);
     const decision = flagging ? null : await disputedDecision(tx, actor, "benchmark", id, record.disputedDecisionId);
-    const wasReviewReady = decision ? decision.outcomeCode === "review_ready" : Boolean(record.challengeId);
+    const wasReviewReady = decision?.outcomeCode === "review_ready";
     const tier = flagging ? "flagged_retest" : wasReviewReady ? "review_ready" : "offline_queued";
     const auditId = await workflowAudit(tx, actor, requestId, flagging ? "benchmark.flagged" : "benchmark.restored",
       "benchmark", id, flagging ? record.tier : tier);

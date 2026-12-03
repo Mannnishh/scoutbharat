@@ -1,9 +1,10 @@
-const version = "scoutbharat-offline-v2";
+const version = "scoutbharat-offline-v4";
 const shell = "/offline/index.html";
 const assets = [shell, "/offline/offline.css", "/offline/page.js", "/offline/store.js", "/offline/fixtures.js", "/offline/dossier-engine.js"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(version).then((cache) => cache.addAll(assets)).then(() => self.skipWaiting()));
+  const requests = assets.map((path) => new Request(path, { credentials: "omit", cache: "reload", redirect: "error" }));
+  event.waitUntil(caches.open(version).then((cache) => cache.addAll(requests)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
