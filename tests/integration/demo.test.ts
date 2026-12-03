@@ -506,4 +506,45 @@ describe("scout and trust workflows", () => {
       vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "");
     }
   }, 20_000);
+
+  it("lets an independent appeal clear a school grade mismatch without asserting a match", async () => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const { profile, benchmark } = await playerIn(workspaceId, "MN");
+    const teacher = await switchTestPersona(headers, "teacher");
+    const created = await endorse(endpoint(`/api/v1/players/${profile.id}/endorsements`, teacher, "POST", {
+      pathway: "school", benchmarkId: benchmark.id, gradeConsistency: "mismatch",
+    }), idParams(profile.id));
+    expect(created.status).toBe(201);
+    const endorsementId: string = (await created.json()).data.id;
+    const guardian = await switchTestPersona(teacher, "guardian");
+    const reviewer = await privilegedFixture(workspaceId, "admin");
+    const open = () => appeal(endpoint("/api/v1/appeals", guardian, "POST", {
+      profileId: profile.id, endorsementId, reason: "endorsement_error",
+    }));
+    const opened = await open();
+    expect(opened.status).toBe(201);
+    const appealId: string = (await opened.json()).data.id;
+    const review = (body: object) => appealPatch(endpoint(`/api/v1/appeals/${appealId}`, reviewer.headers, "PATCH", body), idParams(appealId));
+    const apply = () => adminEndorsement(endpoint(`/api/v1/admin/endorsements/${endorsementId}`, reviewer.headers, "PATCH", {
+      action: "reinstate", reason: "appeal_decision", appealId,
+    }), idParams(endorsementId));
+    const consistency = () => getDb().select({ grade: endorsements.gradeConsistency }).from(endorsements)
+      .where(eq(endorsements.id, endorsementId));
+
+    vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "1");
+    try {
+      expect((await apply()).status).toBe(404);
+      expect(await consistency()).toEqual([{ grade: "mismatch" }]);
+      expect((await review({ action: "begin" })).status).toBe(200);
+      expect((await review({ action: "uphold", resolution: "restore_verdict" })).status).toBe(200);
+      const result = await apply();
+      expect(result.status).toBe(200);
+      expect((await result.json()).data.state).toBe("active");
+      expect(await consistency()).toEqual([{ grade: "unavailable" }]);
+      expect((await apply()).status).toBe(409);
+      expect((await open()).status).toBe(409);
+    } finally {
+      vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "");
+    }
+  }, 15_000);
 });

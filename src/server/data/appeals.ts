@@ -61,14 +61,15 @@ async function appealTarget(db: Reader, profileId: string, benchmarkId?: string 
       .where(and(eq(drillBenchmarks.id, benchmarkId), eq(drillBenchmarks.profileId, profileId)));
     if (!record) throw new HttpError(404, "appeal_target_unavailable");
     return { kind: "benchmark" as const, id: record.id, decisionId: record.disputedDecisionId,
-      involvedUserId: record.actorUserId, disputed: record.tier === "flagged_retest" };
+      involvedUserId: record.actorUserId, disputed: record.tier === "flagged_retest", gradeDispute: false };
   }
   if (!endorsementId) throw new HttpError(404, "appeal_target_unavailable");
   const [record] = await db.select().from(endorsements)
     .where(and(eq(endorsements.id, endorsementId), eq(endorsements.profileId, profileId)));
   if (!record) throw new HttpError(404, "appeal_target_unavailable");
   return { kind: "endorsement" as const, id: record.id, decisionId: record.disputedDecisionId,
-    involvedUserId: record.attesterUserId, disputed: hasEndorsementSanction(record.state) || record.gradeConsistency === "mismatch" };
+    involvedUserId: record.attesterUserId, disputed: hasEndorsementSanction(record.state) || hasGradeDispute(record),
+    gradeDispute: hasGradeDispute(record) };
 }
 
 export async function openAppeal(actor: WorkflowActor, command: z.infer<typeof appealCommand>, requestId: string) {
@@ -104,6 +105,7 @@ export async function updateAppeal(actor: WorkflowActor, id: string, command: z.
     const [appeal] = await tx.select().from(appeals).where(eq(appeals.id, id));
     if (!appeal) throw new HttpError(404, "appeal_unavailable");
     const { profile } = await scopedProfile(tx, actor, appeal.profileId);
+    let resolutionCode: string | null = "resolution" in command ? command.resolution : null;
     if (command.action === "withdraw") {
       if (actor.userId !== appeal.openedBy || actor.userId !== profile.guardianUserId || actor.role !== "player_guardian") {
         throw new HttpError(404, "appeal_unavailable");
@@ -115,6 +117,7 @@ export async function updateAppeal(actor: WorkflowActor, id: string, command: z.
       }
       const decision = await disputedDecision(tx, actor, target.kind, target.id, target.decisionId);
       independent(actor, appeal.openedBy, profile.guardianUserId, target.involvedUserId, decision?.actorUserId);
+      if (target.gradeDispute && resolutionCode === "restore_verdict") resolutionCode = "clear_grade_mismatch";
     }
     const required = command.action === "uphold" || command.action === "deny" ? "in_review" : "open";
     if (appeal.status !== required || (required === "in_review" && appeal.reviewerUserId !== actor.userId)) {
@@ -124,7 +127,7 @@ export async function updateAppeal(actor: WorkflowActor, id: string, command: z.
     const status = next[command.action];
     const [updated] = await tx.update(appeals).set({ status,
       reviewerUserId: command.action === "withdraw" ? null : actor.userId,
-      resolutionCode: "resolution" in command ? command.resolution : null,
+      resolutionCode,
       resolvedAt: status === "in_review" ? null : Date.now(),
     }).where(and(eq(appeals.id, id), eq(appeals.status, required))).returning({ id: appeals.id });
     if (!updated) throw new HttpError(409, "invalid_appeal_transition");
@@ -141,9 +144,9 @@ async function discrepancy(db: Reader, actor: WorkflowActor, profileId: string, 
 }
 
 async function consumeRestoration(db: Transaction, profileId: string, appealId: string, target: AppealTarget, targetId: string,
-  decisionId: string | null) {
+  decisionId: string | null, resolutionCode: "restore_verdict" | "clear_grade_mismatch" = "restore_verdict") {
   const [evidence] = await db.update(appeals).set({ restorationAppliedAt: Date.now() }).where(and(eq(appeals.id, appealId),
-    eq(appeals.profileId, profileId), eq(appeals.status, "upheld"), eq(appeals.resolutionCode, "restore_verdict"),
+    eq(appeals.profileId, profileId), eq(appeals.status, "upheld"), eq(appeals.resolutionCode, resolutionCode),
     eq(targetColumn(target), targetId), isNull(appeals.restorationAppliedAt),
     sql`${appeals.disputedDecisionId} IS ${decisionId}`)).returning({ id: appeals.id });
   if (!evidence) throw new HttpError(404, "decision_unavailable");
@@ -175,13 +178,15 @@ export async function adjudicateBenchmark(actor: WorkflowActor, id: string, comm
 }
 
 async function restoreEndorsement(db: Transaction, actor: WorkflowActor, record: typeof endorsements.$inferSelect, appealId: string) {
-  await consumeRestoration(db, record.profileId, appealId, "endorsement", record.id, record.disputedDecisionId);
+  const gradeDispute = hasGradeDispute(record);
+  await consumeRestoration(db, record.profileId, appealId, "endorsement", record.id, record.disputedDecisionId,
+    gradeDispute ? "clear_grade_mismatch" : "restore_verdict");
   const decision = await disputedDecision(db, actor, "endorsement", record.id, record.disputedDecisionId);
   const previousDecisionId = record.state === "revoked" ? decision?.previousDecisionId ?? null : null;
   // Historic squad revocations did not record whether the claim had reached quorum.
   const restorePending = decision?.outcomeCode === "pending_to_revoked"
     || (decision?.outcomeCode === "revoked" && record.pathway === "squad");
-  if (previousDecisionId) return { state: "suspended" as const, disputedDecisionId: previousDecisionId };
+  if (previousDecisionId) return { state: "suspended" as const, disputedDecisionId: previousDecisionId, gradeConsistency: record.gradeConsistency };
   if (record.attesterUserId) {
     const [issuer] = await db.select({ id: users.id }).from(users).where(and(eq(users.id, record.attesterUserId),
       eq(users.workspaceId, actor.workspaceId), eq(users.role, "coach_teacher"), eq(users.verificationState, "verified")));
@@ -193,7 +198,8 @@ async function restoreEndorsement(db: Transaction, actor: WorkflowActor, record:
       sql`${endorsements.benchmarkId} IS ${record.benchmarkId}`, sql`${endorsements.attesterUserId} IS ${record.attesterUserId}`,
       sql`${endorsements.squadId} IS ${record.squadId}`)).limit(1);
   if (replacement) throw new HttpError(409, "endorsement_exists");
-  return { state: restorePending ? "pending" as const : "active" as const, disputedDecisionId: null };
+  return { state: restorePending ? "pending" as const : "active" as const, disputedDecisionId: null,
+    gradeConsistency: gradeDispute ? "unavailable" as const : record.gradeConsistency };
 }
 
 export async function adjudicateEndorsement(actor: WorkflowActor, id: string, command: z.infer<typeof adminEndorsementCommand>, requestId: string) {
@@ -204,7 +210,7 @@ export async function adjudicateEndorsement(actor: WorkflowActor, id: string, co
     const { profile } = await scopedProfile(tx, actor, record.profileId);
     independent(actor, record.attesterUserId, profile.guardianUserId);
     const valid = command.action === "suspend" ? record.state === "active"
-      : command.action === "reinstate" ? hasEndorsementSanction(record.state) : record.state !== "revoked";
+      : command.action === "reinstate" ? hasEndorsementSanction(record.state) || hasGradeDispute(record) : record.state !== "revoked";
     if (!valid) throw new HttpError(409, "invalid_endorsement_transition");
     let restored: Awaited<ReturnType<typeof restoreEndorsement>> | undefined;
     if (command.reason === "corroborated_discrepancy" && command.inviteId && !command.appealId && command.action !== "reinstate") {
@@ -217,11 +223,12 @@ export async function adjudicateEndorsement(actor: WorkflowActor, id: string, co
       if (!issuer) throw new HttpError(409, "role_active");
     } else throw new HttpError(400, "invalid_authority");
     const state = restored?.state ?? (command.action === "suspend" ? "suspended" : "revoked");
-    const outcome = !restored && state === "revoked" ? `${record.state}_to_revoked` : state;
+    const outcome = restored && hasGradeDispute(record) ? "grade_unavailable"
+      : !restored && state === "revoked" ? `${record.state}_to_revoked` : state;
     const auditId = await workflowAudit(tx, actor, requestId, restored ? "endorsement.restored" : "endorsement.adjudicated",
       "endorsement", id, outcome, !restored && state === "revoked" ? record.disputedDecisionId : null);
     const [updated] = await tx.update(endorsements).set({ state, decidedAt: state === "pending" ? null : Date.now(),
-      disputedDecisionId: restored ? restored.disputedDecisionId : auditId })
+      disputedDecisionId: restored ? restored.disputedDecisionId : auditId, gradeConsistency: restored?.gradeConsistency })
       .where(and(eq(endorsements.id, id), eq(endorsements.state, record.state))).returning({ id: endorsements.id });
     if (!updated) throw new HttpError(409, "invalid_endorsement_transition");
     return { id, state };
@@ -230,4 +237,8 @@ export async function adjudicateEndorsement(actor: WorkflowActor, id: string, co
 
 function hasEndorsementSanction(state: typeof endorsements.$inferSelect["state"]) {
   return state === "suspended" || state === "revoked";
+}
+
+function hasGradeDispute(record: typeof endorsements.$inferSelect) {
+  return record.pathway === "school" && record.state === "active" && record.gradeConsistency === "mismatch";
 }
