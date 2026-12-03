@@ -11,6 +11,8 @@ Follow the approved scope in [Stage 2 Plan](docs/STAGE_2_PLAN.md). Keep Stage 3 
 
 For UI motion, consult `find-animation-opportunities` to identify useful interactions and `improve-animations` to audit existing motion. Use native CSS and inline SVG, honor reduced motion, and preserve the strict CSP and initial landing transfer budget of 250 KiB.
 
+Use `ui-ux-pro-max` as a design and accessibility reference. Keep generated preview assets and remote font imports out of the app. Apply existing self-hosted font, CSP, and transfer budget rules to any design suggestions.
+
 ## Verification before merge
 
 Once Stage 3 defines the scripts, run `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:integration`, `npm run test:e2e` and `npm run build`. Use synthetic fixtures only. Report checks that could not run. For docs-only changes before scaffolding, verify links, scoped diff, and `git diff --check`. Request `@codex review` in the connected GitHub PR, resolve actionable findings, and obtain human approval before merging.
