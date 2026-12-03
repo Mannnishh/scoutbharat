@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { adminBenchmarkCommand, adminEndorsementCommand, appealAction, appealCommand } from "@/contracts/workflows";
 import { appeals, auditLogs, drillBenchmarks, endorsements, playerProfiles, trialInvites, users } from "@/db/schema";
@@ -18,7 +18,8 @@ function targetColumn(target: AppealTarget) {
 
 async function disputedDecision(db: Reader, actor: WorkflowActor, target: AppealTarget, id: string, decisionId: string | null) {
   if (!decisionId) return null;
-  const [record] = await db.select({ actorUserId: auditLogs.actorUserId, outcomeCode: auditLogs.outcomeCode }).from(auditLogs)
+  const [record] = await db.select({ actorUserId: auditLogs.actorUserId, outcomeCode: auditLogs.outcomeCode,
+    previousDecisionId: auditLogs.previousDecisionId }).from(auditLogs)
     .where(and(eq(auditLogs.id, decisionId), eq(auditLogs.workspaceId, actor.workspaceId),
       eq(auditLogs.targetKind, target), eq(auditLogs.targetId, id),
       eq(auditLogs.eventCode, target === "benchmark" ? "benchmark.flagged" : "endorsement.adjudicated")));
@@ -67,8 +68,7 @@ async function appealTarget(db: Reader, profileId: string, benchmarkId?: string 
     .where(and(eq(endorsements.id, endorsementId), eq(endorsements.profileId, profileId)));
   if (!record) throw new HttpError(404, "appeal_target_unavailable");
   return { kind: "endorsement" as const, id: record.id, decisionId: record.disputedDecisionId,
-    involvedUserId: record.attesterUserId,
-    disputed: record.state === "suspended" || record.state === "revoked" || record.gradeConsistency === "mismatch" };
+    involvedUserId: record.attesterUserId, disputed: hasEndorsementSanction(record.state) || record.gradeConsistency === "mismatch" };
 }
 
 export async function openAppeal(actor: WorkflowActor, command: z.infer<typeof appealCommand>, requestId: string) {
@@ -174,6 +174,28 @@ export async function adjudicateBenchmark(actor: WorkflowActor, id: string, comm
   });
 }
 
+async function restoreEndorsement(db: Transaction, actor: WorkflowActor, record: typeof endorsements.$inferSelect, appealId: string) {
+  await consumeRestoration(db, record.profileId, appealId, "endorsement", record.id, record.disputedDecisionId);
+  const decision = await disputedDecision(db, actor, "endorsement", record.id, record.disputedDecisionId);
+  const previousDecisionId = record.state === "revoked" ? decision?.previousDecisionId ?? null : null;
+  // Historic squad revocations did not record whether the claim had reached quorum.
+  const restorePending = decision?.outcomeCode === "pending_to_revoked"
+    || (decision?.outcomeCode === "revoked" && record.pathway === "squad");
+  if (previousDecisionId) return { state: "suspended" as const, disputedDecisionId: previousDecisionId };
+  if (record.attesterUserId) {
+    const [issuer] = await db.select({ id: users.id }).from(users).where(and(eq(users.id, record.attesterUserId),
+      eq(users.workspaceId, actor.workspaceId), eq(users.role, "coach_teacher"), eq(users.verificationState, "verified")));
+    if (!issuer) throw new HttpError(409, "attester_not_verified");
+  }
+  const [replacement] = await db.select({ id: endorsements.id }).from(endorsements)
+    .where(and(eq(endorsements.profileId, record.profileId), eq(endorsements.pathway, record.pathway),
+      ne(endorsements.id, record.id), ne(endorsements.state, "revoked"),
+      sql`${endorsements.benchmarkId} IS ${record.benchmarkId}`, sql`${endorsements.attesterUserId} IS ${record.attesterUserId}`,
+      sql`${endorsements.squadId} IS ${record.squadId}`)).limit(1);
+  if (replacement) throw new HttpError(409, "endorsement_exists");
+  return { state: restorePending ? "pending" as const : "active" as const, disputedDecisionId: null };
+}
+
 export async function adjudicateEndorsement(actor: WorkflowActor, id: string, command: z.infer<typeof adminEndorsementCommand>, requestId: string) {
   await consumeLimit(`adjudicate:${actor.userId}`, 20, 3_600_000);
   return getDb().transaction(async (tx) => {
@@ -181,25 +203,31 @@ export async function adjudicateEndorsement(actor: WorkflowActor, id: string, co
     if (!record) throw new HttpError(404, "endorsement_unavailable");
     const { profile } = await scopedProfile(tx, actor, record.profileId);
     independent(actor, record.attesterUserId, profile.guardianUserId);
+    const valid = command.action === "suspend" ? record.state === "active"
+      : command.action === "reinstate" ? hasEndorsementSanction(record.state) : record.state !== "revoked";
+    if (!valid) throw new HttpError(409, "invalid_endorsement_transition");
+    let restored: Awaited<ReturnType<typeof restoreEndorsement>> | undefined;
     if (command.reason === "corroborated_discrepancy" && command.inviteId && !command.appealId && command.action !== "reinstate") {
       await discrepancy(tx, actor, profile.id, command.inviteId);
     } else if (command.reason === "appeal_decision" && command.appealId && !command.inviteId && command.action === "reinstate") {
-      await consumeRestoration(tx, profile.id, command.appealId, "endorsement", id, record.disputedDecisionId);
+      restored = await restoreEndorsement(tx, actor, record, command.appealId);
     } else if (command.reason === "role_revoked" && record.attesterUserId && !command.inviteId && !command.appealId && command.action === "revoke") {
       const [issuer] = await tx.select({ id: users.id }).from(users).where(and(eq(users.id, record.attesterUserId),
         eq(users.workspaceId, actor.workspaceId), eq(users.verificationState, "revoked")));
       if (!issuer) throw new HttpError(409, "role_active");
     } else throw new HttpError(400, "invalid_authority");
-    const valid = command.action === "suspend" ? record.state === "active"
-      : command.action === "reinstate" ? record.state === "suspended" : record.state !== "revoked";
-    if (!valid) throw new HttpError(409, "invalid_endorsement_transition");
-    const next = { suspend: "suspended", reinstate: "active", revoke: "revoked" } as const;
-    const state = next[command.action];
-    const auditId = await workflowAudit(tx, actor, requestId, "endorsement.adjudicated", "endorsement", id, state);
-    const [updated] = await tx.update(endorsements).set({ state, decidedAt: Date.now(),
-      disputedDecisionId: state === "active" ? null : auditId })
+    const state = restored?.state ?? (command.action === "suspend" ? "suspended" : "revoked");
+    const outcome = !restored && state === "revoked" ? `${record.state}_to_revoked` : state;
+    const auditId = await workflowAudit(tx, actor, requestId, restored ? "endorsement.restored" : "endorsement.adjudicated",
+      "endorsement", id, outcome, !restored && state === "revoked" ? record.disputedDecisionId : null);
+    const [updated] = await tx.update(endorsements).set({ state, decidedAt: state === "pending" ? null : Date.now(),
+      disputedDecisionId: restored ? restored.disputedDecisionId : auditId })
       .where(and(eq(endorsements.id, id), eq(endorsements.state, record.state))).returning({ id: endorsements.id });
     if (!updated) throw new HttpError(409, "invalid_endorsement_transition");
     return { id, state };
   });
+}
+
+function hasEndorsementSanction(state: typeof endorsements.$inferSelect["state"]) {
+  return state === "suspended" || state === "revoked";
 }

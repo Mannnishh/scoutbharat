@@ -10,6 +10,7 @@ export const auditLogs = sqliteTable("audit_logs", {
   targetKind: text("target_kind").notNull(),
   targetId: text("target_id"),
   outcomeCode: text("outcome_code").notNull(),
+  previousDecisionId: text("previous_decision_id"),
   requestId: text("request_id").notNull(),
   createdAt: integer("created_at").notNull(),
 }, (t) => [

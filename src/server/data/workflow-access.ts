@@ -56,11 +56,11 @@ export async function scopedProfile(db: Reader, actor: WorkflowActor, profileId:
 }
 
 export async function workflowAudit(db: Writer, actor: WorkflowActor, requestId: string,
-  eventCode: string, targetKind: string, targetId: string | null, outcomeCode: string) {
+  eventCode: string, targetKind: string, targetId: string | null, outcomeCode: string, previousDecisionId?: string | null) {
   const id = randomUUID();
   await db.insert(auditLogs).values({
     id, workspaceId: actor.workspaceId, actorUserId: actor.userId,
-    requestId, eventCode, targetKind, targetId, outcomeCode, createdAt: Date.now(),
+    requestId, eventCode, targetKind, targetId, outcomeCode, previousDecisionId, createdAt: Date.now(),
   });
   return id;
 }

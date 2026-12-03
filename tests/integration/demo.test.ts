@@ -14,7 +14,7 @@ import { POST as challenge } from "@/app/api/v1/players/[id]/challenges/route";
 import { POST as benchmark } from "@/app/api/v1/players/[id]/benchmarks/route";
 import { openDatabase } from "@/db/connection";
 import { accounts, academies, auditLogs, captureChallenges, drillBenchmarks, endorsements, playerProfiles,
-  squads, trialInvites, users, workspaces } from "@/db/schema";
+  squadConfirmations, squads, trialInvites, users, workspaces } from "@/db/schema";
 import { authModelOptions } from "@/server/auth/options";
 import { closeDatabase, getDb } from "@/server/data/db";
 import { consumeLimit } from "@/server/data/rate-limit";
@@ -434,29 +434,41 @@ describe("scout and trust workflows", () => {
     }
   }, 15_000);
 
-  it.each(["benchmark", "endorsement"] as const)("binds a %s appeal to one decision and excludes its adjudicator", async (kind) => {
+  it.each([
+    ["benchmark flag", "flag", "review_ready"],
+    ["endorsement suspension", "suspend", "active"],
+    ["active endorsement revocation", "revoke", "active"],
+    ["pending endorsement revocation", "revoke", "pending"],
+    ["suspended endorsement revocation", "revoke", "suspended"],
+  ] as const)("binds a %s appeal to one decision and excludes its adjudicator", async (_, action, originalState) => {
     const { workspaceId, headers } = await workspaceFixture();
-    const isBenchmark = kind === "benchmark";
+    const isBenchmark = action === "flag";
+    const kind = isBenchmark ? "benchmark" : "endorsement";
     const { profile, benchmark } = await playerIn(workspaceId, isBenchmark ? "MN" : "KL");
     const [endorsement] = await getDb().select().from(endorsements)
       .where(and(eq(endorsements.profileId, profile.id), eq(endorsements.state, "active")));
     const targetId = isBenchmark ? benchmark.id : endorsement.id;
+    if (originalState === "pending") {
+      await getDb().update(endorsements).set({ state: "pending", decidedAt: null }).where(eq(endorsements.id, targetId));
+      await getDb().delete(squadConfirmations).where(eq(squadConfirmations.endorsementId, targetId));
+    }
     const [scout] = await getDb().select().from(users)
       .where(and(eq(users.workspaceId, workspaceId), eq(users.role, "verified_scout")));
-    if (!scout.academyId) throw new Error("Expected a seeded academy.");
+    const { academyId } = scout;
+    if (!academyId) throw new Error("Expected a seeded academy.");
     const adjudicator = await privilegedFixture(workspaceId, "admin");
     const reviewer = await privilegedFixture(workspaceId, "admin");
     const decide = (as: TestHeaders, body: object) => (isBenchmark ? adminBenchmark : adminEndorsement)(
       endpoint(`/api/v1/admin/${kind}s/${targetId}`, as, "PATCH", body), idParams(targetId));
     const appealTransition = (id: string, as: TestHeaders, body: object) =>
       appealPatch(endpoint(`/api/v1/appeals/${id}`, as, "PATCH", body), idParams(id));
-    const dispute = async () => {
+    const dispute = async (decision: "flag" | "suspend" | "revoke" = action) => {
       const inviteId = randomUUID();
       const now = Date.now();
-      await getDb().insert(trialInvites).values({ id: inviteId, profileId: profile.id, academyId: scout.academyId!,
+      await getDb().insert(trialInvites).values({ id: inviteId, profileId: profile.id, academyId,
         scoutUserId: scout.id, status: "completed", venueCode: "district_ground", slotAt: now - 86_400_000,
         expiresAt: now - 86_400_000, outcomeCode: "attended", discrepancyCode: "evidence_mismatch", createdAt: now, updatedAt: now });
-      expect((await decide(adjudicator.headers, { action: isBenchmark ? "flag" : "suspend",
+      expect((await decide(adjudicator.headers, { action: decision,
         reason: "corroborated_discrepancy", inviteId })).status).toBe(200);
     };
     const open = async (): Promise<string> => {
@@ -475,18 +487,21 @@ describe("scout and trust workflows", () => {
 
     vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "1");
     try {
+      if (originalState === "suspended") await dispute("suspend");
       await dispute();
       const first = await open();
       await review(first);
       const restored = await restore(first);
       expect(restored.status).toBe(200);
-      if (isBenchmark) expect((await restored.json()).data.tier).toBe(benchmark.tier);
+      expect((await restored.json()).data).toMatchObject(isBenchmark ? { tier: originalState } : { state: originalState });
 
       await dispute();
       expect((await restore(first)).status).toBe(404);
       const second = await open();
       await review(second);
-      expect((await restore(second)).status).toBe(200);
+      const secondRestoration = await restore(second);
+      expect(secondRestoration.status).toBe(200);
+      expect((await secondRestoration.json()).data).toMatchObject(isBenchmark ? { tier: originalState } : { state: originalState });
     } finally {
       vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "");
     }

@@ -85,3 +85,5 @@ GitHub Codex reviewed `142886f` and raised two P1 findings in the local admin wo
 | Bind restoration authority to the current disputed decision. [Finding](https://github.com/Mannnishh/scoutbharat/pull/3#discussion_r4781203928) | Restoration atomically consumes an upheld appeal for the current decision only. The [migration](../drizzle/0002_bind_appeal_decisions.sql) recovers prior administrative decisions from their scoped audit events. |
 
 SQLite integration tests cover both findings for benchmark flags and endorsement suspensions. A separate reviewer can uphold and apply a current appeal. A later dispute requires a new appeal.
+
+The follow-up review on `3be33c1` raised one P2 finding. An upheld appeal could not restore a revoked endorsement. Restoration now accepts a decision-bound appeal for a revocation, preserves any earlier suspension and returns a previously pending squad claim to quorum voting. Reinstating an attestation requires a currently verified issuer and no replacement claim. [Review request](https://github.com/Mannnishh/scoutbharat/pull/3#issuecomment-7372403408) · [Finding](https://github.com/Mannnishh/scoutbharat/pull/3#discussion_r4781938524)
