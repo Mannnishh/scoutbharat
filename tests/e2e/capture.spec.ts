@@ -64,6 +64,42 @@ test("a stale outbox sync preserves attempts queued for a newly active workspace
   expect(result).toEqual({ status: "account_changed", retained: true });
 });
 
+test("the offline store keeps attempts for both owned players after switching", async ({ page, context }) => {
+  await page.goto("/");
+  const storeUrl = "/offline/store.js";
+  const fixturesUrl = "/offline/fixtures.js";
+  await page.evaluate(async ([store, fixtures]) => {
+    await Promise.all([import(store), import(fixtures)]);
+  }, [storeUrl, fixturesUrl]);
+  await context.setOffline(true);
+  const result = await page.evaluate(async ([store, fixtures]) => {
+    const { setContext, queueCapture, syncOutbox } = await import(store) as typeof import("../../public/offline/store.js");
+    const { fixtureQuality } = await import(fixtures) as typeof import("../../public/offline/fixtures.js");
+    const first = { account: crypto.randomUUID(), profileId: crypto.randomUUID(), consentVersion: 1,
+      expiresAt: new Date(Date.now() + 60_000).toISOString() };
+    const second = { ...first, profileId: crypto.randomUUID() };
+    const command = { drill: "sprint20", rawValue: 3500, captureMode: "offline", protocolVersion: "contest-v1",
+      consentVersion: 1, qualitySummary: fixtureQuality };
+    await setContext(first);
+    const firstId = await queueCapture(first, command);
+    await setContext(second);
+    const secondId = await queueCapture(second, command);
+    await syncOutbox();
+    const ids = await new Promise<IDBValidKey[]>((resolve, reject) => {
+      const open = indexedDB.open("scoutbharat-offline", 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const get = db.transaction("outbox").objectStore("outbox").getAllKeys();
+        get.onsuccess = () => { db.close(); resolve(get.result); };
+        get.onerror = () => { db.close(); reject(get.error); };
+      };
+    });
+    return { actual: ids.sort(), expected: [firstId, secondId].sort() };
+  }, [storeUrl, fixturesUrl]);
+  expect(result.actual).toEqual(result.expected);
+});
+
 test("connected synthetic capture yields a review-ready result and accessible radar at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await startCapture(page);
@@ -77,6 +113,18 @@ test("connected synthetic capture yields a review-ready result and accessible ra
   await expect(page.getByRole("img", { name: "Three-axis benchmark radar" })).toBeVisible();
   await expect(page.getByRole("row", { name: /20 m sprint P70 review_ready/ })).toBeVisible();
   await expectFits(page, 320);
+  await page.getByRole("link", { name: "Capture another drill" }).click();
+  await page.getByRole("checkbox", { name: "Course marked and clear" }).check();
+  await page.getByRole("button", { name: "Show liveness gestures" }).click();
+  await page.getByRole("checkbox", { name: "Simulate a scale anomaly" }).check();
+  await page.getByRole("button", { name: "Save synthetic attempt" }).click();
+  await expect(page.getByRole("row", { name: /20 m sprint.*flagged_retest/ })).toBeVisible();
+  await page.getByRole("radio", { name: "Illinois agility shuttle" }).check();
+  await page.getByRole("button", { name: "Show liveness gestures" }).click();
+  await page.getByRole("checkbox", { name: "Simulate a scale anomaly" }).uncheck();
+  await page.getByRole("button", { name: "Save synthetic attempt" }).click();
+  await expect(page.getByRole("row", { name: /Illinois agility shuttle.*review_ready/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /20 m sprint.*flagged_retest/ })).toBeVisible();
 });
 
 test("offline reload preserves confidence on reconnect and pauses later sync after consent withdrawal", async ({ page, context, baseURL }) => {

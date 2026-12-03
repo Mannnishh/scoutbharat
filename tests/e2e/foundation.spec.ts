@@ -30,9 +30,9 @@ test("landing links to the synthetic demo with secure headers and no model reque
   await page.getByRole("button", { name: "Illinois Agility" }).click();
   await expect(page.getByText("The same cone layout", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Gumla" }).click();
-  await expect(page.getByText("Gumla, Jharkhand")).toBeVisible();
+  await expect(page.locator(".scene-passport").getByText("Gumla, Jharkhand")).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await page.locator(".stadium-route").evaluate((line) => getComputedStyle(line).animationName)).toBe("none");
+  expect(await page.locator(".verification-pitch .telemetry-route").evaluate((line) => getComputedStyle(line).animationName)).toBe("none");
   for (const width of [320, 360, 768]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -48,11 +48,47 @@ test("landing links to the synthetic demo with secure headers and no model reque
   expect(requested.some((url) => /mediapipe|\.wasm|\/models\//i.test(url))).toBe(false);
 });
 
+test("desktop scroll pins the stage and advances all three football beats", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const stage = page.locator(".story-stage");
+  await expect(stage).toHaveCSS("position", "sticky");
+  await expect(stage).toHaveAttribute("data-beat", "calibrate");
+  await expect.poll(() => page.locator(".stadium-football").evaluate((canvas: HTMLCanvasElement) =>
+    canvas.getContext("2d")?.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3])).toBe(255);
+  const scroll = (fraction: number) => stage.evaluate((element, value) => {
+    const track = element.parentElement!;
+    const top = track.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(element).top);
+    window.scrollTo(0, top + value * (track.offsetHeight - (element as HTMLElement).offsetHeight));
+  }, fraction);
+  await scroll(.54);
+  await expect(stage).toHaveAttribute("data-beat", "verify");
+  await expect(page.locator(".scene-pitch")).toHaveCSS("opacity", "1");
+  await expect.poll(() => stage.evaluate((element) =>
+    Math.abs(element.getBoundingClientRect().top - document.querySelector(".site-header")!.getBoundingClientRect().bottom))).toBeLessThan(2);
+  await scroll(.9);
+  await expect(stage).toHaveAttribute("data-beat", "passport");
+  await expect(page.locator(".scene-passport")).toHaveCSS("opacity", "1");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(stage).toHaveCSS("display", "contents");
+  await expect(page.getByRole("button", { name: "Margao" })).toBeVisible();
+  await expect(page.locator(".scene-passport .card-stat-bar rect:last-child").first()).toHaveCSS("animation-name", "none");
+});
+
 test("the launcher starts, switches and signs out of a synthetic workspace", async ({ page }) => {
   await page.goto("/demo");
   await expect(page.getByText("Synthetic profiles only.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Start demo workspace" }).click();
   await expect(page.getByRole("heading", { name: "Playing as Guardian" })).toBeVisible();
+  await page.getByRole("link", { name: "ScoutBharat home" }).click();
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.getByText("Grassroots football · India", { exact: true }).evaluate((label) =>
+      label.getBoundingClientRect().top - document.querySelector(".site-header")!.getBoundingClientRect().bottom)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.getByRole("link", { name: "Contest demo", exact: true }).click();
   const builder = page.getByRole("form", { name: "Synthetic player card builder" });
   await builder.getByLabel("Fictional initials").selectOption("T.R.");
   await builder.getByLabel("Age bracket").selectOption("U-19");

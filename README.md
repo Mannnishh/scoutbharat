@@ -47,7 +47,7 @@ Playwright starts its own production build and server with an isolated synthetic
 
 ## Operating limits
 
-The Guardian's **Build Your Synthetic Player Card** form creates up to three private players per workspace from fictional presets. Open a saved passport to capture for that player, then choose whether to allow scout sharing. The offline queue is scoped to the player opened in Capture.
+The Guardian's **Build Your Synthetic Player Card** form creates up to three private players per workspace from fictional presets. Open a saved passport to capture for that player, then choose whether to allow scout sharing. Pending attempts survive switches between owned players in the same workspace. Sync works on the player opened in Capture.
 
 The percentile references are synthetic calibration examples. Liveness and measurement checks are simulations, and the contest build does not open the camera or collect real minors' data. A 24-hour workspace expiry ends access. Bounded database cleanup occurs during later demo launches.
 

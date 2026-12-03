@@ -98,8 +98,8 @@ export function setContext(context, expectedRevision) {
       await read(store.put(context, "active"));
       return true;
     }
-    // An account boundary also clears drafts and queued writes.
-    await read(tx.objectStore("outbox").clear());
+    // Switching players invalidates the working revision, but keeps their own attempts.
+    if (!context || previous?.account !== context.account) await read(tx.objectStore("outbox").clear());
     if (context) await read(store.put(context, "active"));
     else await read(store.delete("active"));
     await read(store.put(revision + 1, "revision"));
@@ -183,10 +183,10 @@ export async function syncOutbox({ resumeSession = false } = {}) {
     const entries = await read(queue.getAll());
     const valid = [];
     for (const entry of entries) {
-      if (entry.account !== context.account || entry.profileId !== context.profileId || !isId(entry.id)
+      if (entry.account !== context.account || !isId(entry.profileId) || !isId(entry.id)
         || !isIntegerIn(entry.createdAt, now - maxAge + 1, now) || !isOfflineCommand(entry.command)) {
         await read(queue.delete(entry.id));
-      } else {
+      } else if (entry.profileId === context.profileId) {
         valid.push(entry);
       }
     }

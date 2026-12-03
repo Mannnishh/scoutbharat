@@ -27,8 +27,11 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
   const [anomaly, setAnomaly] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [latest, setLatest] = useState<CardScore | null>(null);
-  const displayScores = latest ? [...scores.filter((score) => score.drill !== latest.drill), latest] : scores;
+  const [latest, setLatest] = useState<CardScore[]>([]);
+  const displayScores = [...scores.filter((score) => !latest.some((entry) => entry.drill === score.drill)), ...latest];
+  function rememberScore(score: CardScore) {
+    setLatest((entries) => [...entries.filter((entry) => entry.drill !== score.drill), score]);
+  }
   const syncLock = useRef(false);
   const { account, profileId, consentVersion, expiresAt } = context;
 
@@ -55,7 +58,7 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
         if (!active) return;
         if (result.synced) {
           setMessage("Synced. Open the passport for the current result.");
-          setLatest(null);
+          setLatest([]);
           router.refresh();
         }
         if (result.status === "session_expired") setMessage("Sync paused. Reopen your guardian session.");
@@ -99,7 +102,7 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
     try {
       const result = await syncOutbox({ resumeSession: true });
       if (result.synced) {
-        setLatest(null);
+        setLatest([]);
         router.refresh();
       }
       switch (result.status) {
@@ -142,12 +145,13 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
         challengeId: prompt.challenge.id, nonce: prompt.challenge.nonce } };
       setAttempt(pending);
       const result = await send("benchmarks", pending.command, pending.id);
-      setLatest({ drill: result.drill, percentile: result.percentile, tier: result.tier });
+      rememberScore({ drill: result.drill, percentile: result.percentile, tier: result.tier });
+      router.refresh();
       setMessage(result.tier === "flagged_retest" ? "flagged_retest · Scale check needs a retest."
         : "review_ready · Synthetic attempt saved.");
     } else {
       await queueCapture(context, { ...fields, captureMode: "offline" });
-      setLatest({ drill, percentile: null, tier: "offline_queued" });
+      rememberScore({ drill, percentile: null, tier: "offline_queued" });
       setMessage("Saved on this device · offline_queued");
     }
     setAttempt(null);

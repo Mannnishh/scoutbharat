@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { resolveDemoSession } from "@/server/auth/demo-session";
 import { MatchdayNav } from "@/components/matchday-nav";
+import { HeaderClearance } from "@/components/header-clearance";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,10 +22,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <header className="site-header">
           <div className="shell nav">
             <Link className="wordmark" href="/" aria-label="ScoutBharat home"><span aria-hidden="true" />ScoutBharat</Link>
-            <Link className="nav-link" href="/demo">Contest demo</Link>
+            <Link className="nav-link" href="/demo" prefetch={false}>Contest demo</Link>
           </div>
           {session && <MatchdayNav session={session.projection} />}
         </header>
+        <HeaderClearance />
         <main id="main" tabIndex={-1}>{children}</main>
         <footer className="shell footer">ScoutBharat <span>Grassroots football, India</span></footer>
       </body>

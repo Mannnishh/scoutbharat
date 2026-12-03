@@ -50,7 +50,11 @@ export function PlayerCard({ initials, bracket, position, hub, scores = [], comp
       <div className="card-identity"><h3>{initials} <span>{bracket} · {position}</span></h3><p>{hub}</p></div>
       <dl className="card-stats">{stats.map(([drill, short, label]) => {
         const result = measured.find((score) => score.drill === drill)?.percentile;
-        return <div key={drill}><dt aria-label={label}>{short}</dt><dd>{result == null ? "—" : Math.round(result)}</dd></div>;
+        return <div key={drill}><dt aria-label={label}>{short}</dt><dd>{result == null ? "—" : Math.round(result)}</dd>
+          {result != null && <svg key={result} className="card-stat-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">
+            <rect width="100" height="4" rx="2" /><rect width={result} height="4" rx="2" />
+          </svg>}
+        </div>;
       })}</dl>
       {tier ? <TrustShield tier={tier} /> : <span className="trust-shield">Awaiting capture</span>}
     </div>
