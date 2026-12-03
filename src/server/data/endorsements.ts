@@ -63,6 +63,10 @@ export async function confirmEndorsement(actor: WorkflowActor, id: string,
   return getDb().transaction(async (tx) => {
     const [claim] = await tx.select({ endorsement: endorsements, squad: squads }).from(endorsements)
       .innerJoin(squads, eq(endorsements.squadId, squads.id))
+      .innerJoin(users, and(eq(users.id, endorsements.attesterUserId), eq(users.id, squads.coachUserId),
+        eq(users.workspaceId, actor.workspaceId), eq(users.role, "coach_teacher"), eq(users.verificationState, "verified")))
+      .innerJoin(squadMembers, and(eq(squadMembers.squadId, squads.id), eq(squadMembers.profileId, endorsements.profileId),
+        isNull(squadMembers.leftAt)))
       .where(and(eq(endorsements.id, id), eq(endorsements.pathway, "squad"), eq(squads.workspaceId, actor.workspaceId)));
     if (!claim) throw new HttpError(404, "endorsement_unavailable");
     const { endorsement, squad } = claim;

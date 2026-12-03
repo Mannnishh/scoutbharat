@@ -14,7 +14,7 @@ import { POST as challenge } from "@/app/api/v1/players/[id]/challenges/route";
 import { POST as benchmark } from "@/app/api/v1/players/[id]/benchmarks/route";
 import { openDatabase } from "@/db/connection";
 import { accounts, academies, auditLogs, captureChallenges, drillBenchmarks, endorsements, guardianConsents, playerProfiles,
-  squadConfirmations, squads, trialInvites, users, workspaces } from "@/db/schema";
+  squadConfirmations, squadMembers, squads, trialInvites, users, workspaces } from "@/db/schema";
 import { authModelOptions } from "@/server/auth/options";
 import { closeDatabase, getDb } from "@/server/data/db";
 import { consumeLimit } from "@/server/data/rate-limit";
@@ -22,6 +22,9 @@ import { provisionDemo } from "@/server/data/demo";
 import { fixtureQuality } from "../../public/offline/fixtures.js";
 import { getAuth } from "@/server/auth/auth";
 import { resolveWorkspaceIdentity } from "@/server/auth/demo-session";
+import { changeConsent, playerActor } from "@/server/data/players";
+import { createInvite } from "@/server/data/invites";
+import { workflowActor } from "@/server/data/workflow-access";
 import { POST as endorse } from "@/app/api/v1/players/[id]/endorsements/route";
 import { POST as vote } from "@/app/api/v1/endorsements/[id]/confirmations/route";
 import { GET as scoutList } from "@/app/api/v1/scout/players/route";
@@ -322,6 +325,67 @@ async function privilegedFixture(workspaceId: string, role: "admin" | "verified_
 }
 
 describe("contest release isolation", () => {
+  it("rejects pre-rotation authorizations at the write boundary", async () => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const { profile } = await playerIn(workspaceId, "MN");
+    const path = `/api/v1/players/${profile.id}`;
+    const guardian = await playerActor(endpoint(path, headers));
+    const scout = await switchTestPersona(headers, "scout");
+    await expect(changeConsent(guardian, profile.id, { action: "withdraw", expectedVersion: 1 }, randomUUID()))
+      .rejects.toMatchObject({ status: 401 });
+    const trialPath = "/api/v1/trial-invites";
+    const oldScout = await workflowActor(endpoint(trialPath, scout), ["verified_scout"]);
+    await switchTestPersona(scout, "guardian");
+    await expect(createInvite(oldScout, { profileId: profile.id, venueCode: "district_ground",
+      slotAt: new Date(Date.now() + 3_600_000).toISOString() }, randomUUID())).rejects.toMatchObject({ status: 401 });
+    const [current] = await getDb().select().from(guardianConsents).where(eq(guardianConsents.profileId, profile.id));
+    expect(current).toMatchObject({ version: 1, scoutShareAllowed: true });
+    expect(await getDb().select().from(trialInvites).where(eq(trialInvites.profileId, profile.id))).toEqual([]);
+  });
+
+  it("requires a fresh online challenge after a session or consent change", async () => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const { profile } = await playerIn(workspaceId, "MN");
+    const path = `/api/v1/players/${profile.id}`;
+    const issue = async (as: TestHeaders) => {
+      const response = await challenge(endpoint(`${path}/challenges`, as, "POST",
+        { drill: "sprint20", protocolVersion: "contest-v1" }), idParams(profile.id));
+      expect(response.status).toBe(201);
+      return (await response.json()).data as { id: string; nonce: string };
+    };
+    const submit = (as: TestHeaders, grant: { id: string; nonce: string }, consentVersion: number) => benchmark(
+      endpoint(`${path}/benchmarks`, { ...as, "idempotency-key": randomUUID() }, "POST", {
+        ...offlineBody, consentVersion, captureMode: "online", challengeId: grant.id, nonce: grant.nonce,
+      }), idParams(profile.id));
+    const previous = await issue(headers);
+    const guardian = await switchTestPersona(await switchTestPersona(headers, "teacher"), "guardian");
+    expect((await submit(guardian, previous, 1)).status).toBe(404);
+    const beforeConsent = await issue(guardian);
+    expect((await consent(endpoint(`${path}/consent`, guardian, "POST", { action: "share", expectedVersion: 1 }),
+      idParams(profile.id))).status).toBe(200);
+    expect((await submit(guardian, beforeConsent, 2)).status).toBe(404);
+    const result = await submit(guardian, await issue(guardian), 2);
+    expect(result.status).toBe(201);
+    expect((await result.json()).data.tier).toBe("review_ready");
+  });
+
+  it("omits a latest flagged result from scout views without resurfacing an older score", async () => {
+    const { workspaceId, headers } = await workspaceFixture();
+    const { profile } = await playerIn(workspaceId, "MN");
+    const path = `/api/v1/players/${profile.id}`;
+    const flagged = await benchmark(endpoint(`${path}/benchmarks`, { ...headers, "idempotency-key": randomUUID() }, "POST",
+      { ...offlineBody, qualitySummary: { ...fixtureQuality, scaleErrorBp: 1600 } }), idParams(profile.id));
+    expect(flagged.status).toBe(201);
+    expect((await flagged.json()).data.tier).toBe("flagged_retest");
+    const scout = await switchTestPersona(headers, "scout");
+    const packet = await passport(endpoint(path, scout), idParams(profile.id));
+    expect(packet.status).toBe(200);
+    expect((await packet.json()).data.scores.map(({ drill }: { drill: string }) => drill)).toEqual(["illinois", "wall_pass"]);
+    const radar = await scoutList(endpoint("/api/v1/scout/players?state=MN&drill=sprint20&lowerConfidence=yes", scout));
+    expect(radar.status).toBe(200);
+    expect((await radar.json()).data).toEqual([]);
+  });
+
   it("rejects anonymous, wrong-role and cross-workspace access across protected routes", async () => {
     const local = await workspaceFixture();
     const foreign = await workspaceFixture();
@@ -525,8 +589,17 @@ describe("scout and trust workflows", () => {
       eq(playerProfiles.stateCode, "KL")));
     expect((await vote(endpoint(votePath, guardian, "POST", { voterProfileId: conflict[0].id, decision: "affirm" }),
       idParams(data.id))).status).toBe(404);
+    const rosterSession = await fixtureLogin(voters[0].userId, voters[0].email, password, hash);
+    const cast = () => vote(endpoint(votePath, rosterSession, "POST", { voterProfileId: voters[0].id, decision: "affirm" }), idParams(data.id));
+    const subjectMembership = and(eq(squadMembers.squadId, squad.id), eq(squadMembers.profileId, profile.id));
+    await getDb().update(users).set({ verificationState: "revoked" }).where(eq(users.id, squad.coachUserId));
+    expect((await cast()).status).toBe(404);
+    await getDb().update(users).set({ verificationState: "verified" }).where(eq(users.id, squad.coachUserId));
+    await getDb().update(squadMembers).set({ leftAt: Date.now() }).where(subjectMembership);
+    expect((await cast()).status).toBe(404);
+    await getDb().update(squadMembers).set({ leftAt: null }).where(subjectMembership);
     for (const [i, member] of voters.entries()) {
-      const voter = await fixtureLogin(member.userId, member.email, password, hash);
+      const voter = i === 0 ? rosterSession : await fixtureLogin(member.userId, member.email, password, hash);
       const result = await vote(endpoint(votePath, voter, "POST", { voterProfileId: member.id, decision: i < 8 ? "affirm" : "decline" }), idParams(data.id));
       expect(result.status).toBe(201);
       expect((await result.json()).data).toEqual({ acknowledged: true });
@@ -583,17 +656,30 @@ describe("scout and trust workflows", () => {
 
   it("gates admin routes and lets only an independent local reviewer resolve an appeal", async () => {
     const { workspaceId, headers } = await workspaceFixture();
-    const { profile, benchmark } = await playerIn(workspaceId, "JH");
+    const { profile } = await playerIn(workspaceId, "JH");
+    const path = `/api/v1/players/${profile.id}`;
+    const issued = await challenge(endpoint(`${path}/challenges`, headers, "POST", {
+      drill: "sprint20", protocolVersion: "contest-v1",
+    }), idParams(profile.id));
+    expect(issued.status).toBe(201);
+    const { id: challengeId, nonce } = (await issued.json()).data;
+    const measured = await benchmark(endpoint(`${path}/benchmarks`, { ...headers, "idempotency-key": randomUUID() }, "POST", {
+      ...offlineBody, captureMode: "online", challengeId, nonce, qualitySummary: { ...fixtureQuality, scaleErrorBp: 1600 },
+    }), idParams(profile.id));
+    expect(measured.status).toBe(201);
+    const { data: benchmarkResult } = await measured.json();
+    expect(benchmarkResult.tier).toBe("flagged_retest");
+    const benchmarkId: string = benchmarkResult.id;
     const open = await appeal(endpoint("/api/v1/appeals", headers, "POST",
-      { profileId: profile.id, benchmarkId: benchmark.id, reason: "capture_quality" }));
+      { profileId: profile.id, benchmarkId, reason: "capture_quality" }));
     expect(open.status).toBe(201);
     const { data } = await open.json();
     const reviewer = await privilegedFixture(workspaceId, "admin");
     const patch = (as: TestHeaders, body: object) =>
       appealPatch(endpoint(`/api/v1/appeals/${data.id}`, as, "PATCH", body), idParams(data.id));
-    const restore = endpoint(`/api/v1/admin/benchmarks/${benchmark.id}`, reviewer.headers, "PATCH",
+    const restore = endpoint(`/api/v1/admin/benchmarks/${benchmarkId}`, reviewer.headers, "PATCH",
       { action: "restore", reason: "appeal_decision", appealId: data.id });
-    expect((await adminBenchmark(restore.clone(), idParams(benchmark.id))).status).toBe(404);
+    expect((await adminBenchmark(restore.clone(), idParams(benchmarkId))).status).toBe(404);
     expect((await adminEndorsement(endpoint(`/api/v1/admin/endorsements/${randomUUID()}`, reviewer.headers, "PATCH", {}),
       idParams(randomUUID()))).status).toBe(404);
     vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "1");
@@ -602,11 +688,11 @@ describe("scout and trust workflows", () => {
       expect((await patch(reviewer.headers, { action: "deny", resolution: "evidence_insufficient" })).status).toBe(409);
       expect((await patch(reviewer.headers, { action: "begin" })).status).toBe(200);
       expect((await patch(reviewer.headers, { action: "uphold", resolution: "restore_verdict" })).status).toBe(200);
-      const restored = await adminBenchmark(restore.clone(), idParams(benchmark.id));
+      const restored = await adminBenchmark(restore.clone(), idParams(benchmarkId));
       expect(restored.status).toBe(200);
       expect((await restored.json()).data.tier).toBe("offline_queued");
       vi.stubEnv("VERCEL", "1");
-      expect((await adminBenchmark(restore.clone(), idParams(benchmark.id))).status).toBe(404);
+      expect((await adminBenchmark(restore.clone(), idParams(benchmarkId))).status).toBe(404);
     } finally {
       vi.stubEnv("SCOUTBHARAT_LOCAL_ADMIN", "");
       vi.stubEnv("VERCEL", "");

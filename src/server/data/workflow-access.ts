@@ -5,7 +5,7 @@ import type { ZodType } from "zod";
 import { auditLogs, guardianConsents, playerProfiles, workspaces } from "@/db/schema";
 import { databaseUrl } from "@/db/connection";
 import { authOrigin, authSecret } from "@/server/auth/config";
-import { requireCsrf, resolveWorkspaceIdentity } from "@/server/auth/demo-session";
+import { requireCsrf, requireCurrentActor, resolveWorkspaceIdentity } from "@/server/auth/demo-session";
 import type { getDb } from "./db";
 import { HttpError, requireOrigin } from "./http";
 
@@ -16,24 +16,25 @@ export type Reader = Pick<Db, "select">;
 type Writer = Pick<Db, "insert">;
 export const dayMs = 86_400_000;
 
-export function localAdminEnabled() {
+function localAdminRequest(request: Request) {
   if (process.env.VERCEL || process.env.SCOUTBHARAT_LOCAL_ADMIN !== "1"
-    || process.env.NODE_ENV === "production" || !["development", "test"].includes(process.env.NODE_ENV ?? "")) return false;
-  return databaseUrl().startsWith("file:") && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(authOrigin()).hostname);
+    || !["development", "test"].includes(process.env.NODE_ENV ?? "")) return false;
+  const origin = authOrigin();
+  return databaseUrl().startsWith("file:") && new URL(request.url).origin === origin
+    && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname);
 }
 
 export async function workflowActor(request: Request, roles: readonly Role[], write = false) {
   if (write) requireOrigin(request);
   const actor = await resolveWorkspaceIdentity(request.headers);
   if (!actor) throw new HttpError(401, "session_expired");
-  const allowAdmin = (): boolean => localAdminEnabled() && new URL(request.url).origin === authOrigin();
-  if (!roles.includes(actor.role) || (actor.role === "admin" && !allowAdmin())) throw new HttpError(403, "role_forbidden");
+  if (!roles.includes(actor.role) || (actor.role === "admin" && !localAdminRequest(request))) throw new HttpError(403, "role_forbidden");
   if (write) requireCsrf(request.headers, actor.csrfToken);
   return actor;
 }
 
 export async function adminActor(request: Request) {
-  if (!localAdminEnabled() || new URL(request.url).origin !== authOrigin()) throw new HttpError(404, "route_unavailable");
+  if (!localAdminRequest(request)) throw new HttpError(404, "route_unavailable");
   return workflowActor(request, ["admin"], true);
 }
 
@@ -45,6 +46,7 @@ export function validId(id: string) {
 }
 
 export async function scopedProfile(db: Reader, actor: WorkflowActor, profileId: string) {
+  await requireCurrentActor(db, actor);
   const [row] = await db.select({ profile: playerProfiles, consent: guardianConsents }).from(playerProfiles)
     .innerJoin(workspaces, and(eq(workspaces.id, playerProfiles.workspaceId), eq(workspaces.mode, "synthetic"),
       gt(workspaces.expiresAt, Date.now())))

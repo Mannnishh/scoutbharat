@@ -12,10 +12,9 @@ export const personaDetails = {
 export const startSchema = z.strictObject({});
 export const personaSchema = z.strictObject({ persona: z.enum(personas) });
 
-export const demoSessionSchema = z.object({
-  workspaceId: z.uuid(),
-  persona: z.enum(personas),
-  expiresAt: z.iso.datetime(),
-  csrfToken: z.string(),
-});
-export type DemoSession = z.infer<typeof demoSessionSchema>;
+export type DemoSession = {
+  workspaceId: string;
+  persona: Persona;
+  expiresAt: string;
+  csrfToken: string;
+};

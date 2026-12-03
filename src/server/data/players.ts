@@ -1,13 +1,13 @@
 import "server-only";
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
-import { and, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import type { z, ZodError } from "zod";
 import { gestureCodes, type BenchmarkCommand, type consentCommand } from "@/contracts/benchmarks";
 import { auditLogs, captureChallenges, drillBenchmarks, guardianConsents, mutationReceipts, playerProfiles, workspaces } from "@/db/schema";
 import { drills } from "@/db/schema/constants";
 import { ageBand, percentile, protocolVersion, referenceVersion, type Drill } from "@/domain/benchmarks";
 import { evaluateTrust } from "@/domain/trust";
-import { requireCsrf, resolveDemoSession } from "@/server/auth/demo-session";
+import { requireCsrf, requireCurrentActor, resolveDemoSession } from "@/server/auth/demo-session";
 import { getDb } from "./db";
 import { HttpError, requireOrigin } from "./http";
 import { consumeLimit } from "./rate-limit";
@@ -78,10 +78,10 @@ export async function readPassport(actor: Actor, profileId: string) {
   const guardian = actor.projection.persona === "guardian";
   const scores = await Promise.all(drills.map(async (drill) => {
     const [row] = await db.select(scoreColumns).from(drillBenchmarks)
-      .where(and(eq(drillBenchmarks.profileId, profile.id), eq(drillBenchmarks.drill, drill),
-        guardian ? undefined : ne(drillBenchmarks.tier, "flagged_retest")))
+      .where(and(eq(drillBenchmarks.profileId, profile.id), eq(drillBenchmarks.drill, drill)))
       .orderBy(desc(drillBenchmarks.createdAt), desc(drillBenchmarks.id)).limit(1);
-    return row ? { ...row, flags: guardian ? row.flags : [] } : null;
+    if (!row || (!guardian && row.tier === "flagged_retest")) return null;
+    return { ...row, flags: guardian ? row.flags : [] };
   }));
   // Recheck the scoped projection after asynchronous score reads.
   const { consent } = await profileWithConsent(db, actor, profileId);
@@ -103,6 +103,7 @@ export async function ownDemoProfile(actor: Actor) {
 
 export async function changeConsent(actor: Actor, profileId: string, command: z.infer<typeof consentCommand>, requestId: string) {
   return getDb().transaction(async (tx) => {
+    await requireCaptureActor(tx, actor);
     const { profile, consent } = await profileWithConsent(tx, actor, profileId);
     if (consent.version !== command.expectedVersion) throw new HttpError(409, "consent_changed");
     if (!consent.captureAllowed) throw new HttpError(403, "consent_revoked");
@@ -133,6 +134,14 @@ function digest(value: string) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+function requireCaptureActor(db: Reader, actor: Actor) {
+  return requireCurrentActor(db, { ...actor, workspaceId: actor.projection.workspaceId, role: "player_guardian" });
+}
+
+function challengeDigest(actor: Actor, consentVersion: number, nonce: string) {
+  return digest(JSON.stringify([actor.sessionId, consentVersion, nonce]));
+}
+
 export async function issueChallenge(actor: Actor, profileId: string, drill: Drill, requestId: string) {
   const db = getDb();
   requireCapture((await profileWithConsent(db, actor, profileId)).consent);
@@ -142,12 +151,14 @@ export async function issueChallenge(actor: Actor, profileId: string, drill: Dri
   const second = (first + randomInt(1, gestureCodes.length)) % gestureCodes.length;
   const gestures = [gestureCodes[first], gestureCodes[second]];
   return db.transaction(async (tx) => {
-    requireCapture((await profileWithConsent(tx, actor, profileId)).consent);
+    await requireCaptureActor(tx, actor);
+    const { consent } = await profileWithConsent(tx, actor, profileId);
+    requireCapture(consent);
     const now = Date.now();
     const id = randomUUID();
     const expiresAt = now + 5 * 60_000;
     await tx.insert(captureChallenges).values({ id, profileId, issuedTo: actor.userId, drill, protocolVersion,
-      gestureCodesJson: gestures, nonceDigest: digest(nonce), expiresAt });
+      gestureCodesJson: gestures, nonceDigest: challengeDigest(actor, consent.version, nonce), expiresAt });
     await tx.insert(auditLogs).values({ id: randomUUID(), workspaceId: actor.projection.workspaceId,
       actorUserId: actor.userId, eventCode: "capture.challenge_issued", targetKind: "challenge",
       targetId: id, outcomeCode: "success", requestId, createdAt: now });
@@ -168,12 +179,14 @@ export async function submitBenchmark(actor: Actor, profileId: string, mutationI
     void _;
     return { data, created: false };
   };
+  await requireCaptureActor(db, actor);
   requireCapture((await profileWithConsent(db, actor, profileId)).consent, command.consentVersion);
   const previous = await replay();
   if (previous) return previous;
   await consumeLimit(`capture:benchmark:${profileId}`, 20, 24 * 60 * 60_000);
   try {
     return await db.transaction(async (tx) => {
+      await requireCaptureActor(tx, actor);
       const { profile, consent, createdAt } = await profileWithConsent(tx, actor, profileId);
       requireCapture(consent, command.consentVersion);
       const [receipt] = await tx.select().from(mutationReceipts).where(and(
@@ -202,7 +215,8 @@ export async function submitBenchmark(actor: Actor, profileId: string, mutationI
       if (command.captureMode === "online") {
         const scope = and(eq(captureChallenges.id, command.challengeId), eq(captureChallenges.profileId, profileId),
           eq(captureChallenges.issuedTo, actor.userId), eq(captureChallenges.drill, command.drill),
-          eq(captureChallenges.protocolVersion, command.protocolVersion), eq(captureChallenges.nonceDigest, digest(command.nonce)));
+          eq(captureChallenges.protocolVersion, command.protocolVersion),
+          eq(captureChallenges.nonceDigest, challengeDigest(actor, consent.version, command.nonce)));
         const [challenge] = await tx.select({ id: captureChallenges.id }).from(captureChallenges).where(scope);
         if (!challenge) throw new HttpError(404, "challenge_unavailable");
         const [consumed] = await tx.update(captureChallenges).set({ consumedAt: now })
@@ -229,6 +243,7 @@ export async function submitBenchmark(actor: Actor, profileId: string, mutationI
   } catch (error) {
     if (error instanceof HttpError) throw error;
     // A concurrent same-key request can win before our transaction acquires its write lock.
+    await requireCaptureActor(db, actor);
     requireCapture((await profileWithConsent(db, actor, profileId)).consent, command.consentVersion);
     const winner = await replay();
     if (winner) return winner;

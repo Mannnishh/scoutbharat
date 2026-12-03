@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { personas, personaDetails, type DemoSession, type Persona } from "@/contracts/demo";
 import { setContext } from "@/features/offline";
 
+const subscribeToHydration = () => () => {};
+
 export function DemoLauncher({ initialSession }: { initialSession: DemoSession | null }) {
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const [session, setSession] = useState(initialSession);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -60,7 +63,7 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
   return (
     <section className="launcher" aria-label="Demo workspace" aria-busy={busy}>
       {!session ? (
-        <button type="button" className="button button-primary" disabled={busy} onClick={() => void run(launch)}>
+        <button type="button" className="button button-primary" disabled={!hydrated || busy} onClick={() => void run(launch)}>
           {busy ? "Opening workspace…" : "Start demo workspace"}
         </button>
       ) : (
@@ -70,13 +73,13 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
           <div className="persona-list" role="group" aria-label="Demo personas">
             {personas.map((persona) => (
               <button type="button" key={persona} className="button button-persona"
-                aria-pressed={session.persona === persona} disabled={busy || session.persona === persona}
+                aria-pressed={session.persona === persona} disabled={!hydrated || busy || session.persona === persona}
                 onClick={() => void run(() => select(persona))}>
                 {personaDetails[persona].label}
               </button>
             ))}
           </div>
-          <button type="button" className="text-button" disabled={busy} onClick={() => void run(close)}>Sign out of demo</button>
+          <button type="button" className="text-button" disabled={!hydrated || busy} onClick={() => void run(close)}>Sign out of demo</button>
           {!busy && <>
             {session.persona === "guardian" && <p><Link href="/capture" prefetch={false} className="nav-link">Capture a drill</Link></p>}
             <nav className="workflow-links" aria-label="Workspace tools">

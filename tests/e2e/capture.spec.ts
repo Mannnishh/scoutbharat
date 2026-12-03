@@ -33,6 +33,38 @@ test("offline reload preserves confidence on reconnect and pauses later sync aft
   await startCapture(page);
   const passport = await page.getByRole("link", { name: "Open synthetic passport" }).getAttribute("href");
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const storage = await page.evaluate(async () => {
+    const storeUrl = "/offline/store.js";
+    const fixturesUrl = "/offline/fixtures.js";
+    const { queueCapture, readContext } = await import(storeUrl) as typeof import("../../public/offline/store.js");
+    const { fixtureQuality } = await import(fixturesUrl) as typeof import("../../public/offline/fixtures.js");
+    const active = await readContext();
+    if (!active) throw new Error("Missing capture context.");
+    const command = { captureMode: "offline", protocolVersion: "contest-v1", consentVersion: active.consentVersion,
+      rawValue: 3500, drill: "sprint20", qualitySummary: { ...fixtureQuality, email: "synthetic@example.invalid" } };
+    const rejected = await queueCapture(active, command).then(() => false, () => true);
+    const cacheNames = (await caches.keys()).filter((name) => name.startsWith("scoutbharat-offline-"));
+    const cache = await caches.open(cacheNames[0]);
+    const shell = await cache.match("/offline/index.html");
+    return {
+      rejected, cacheNames, paths: (await cache.keys()).map((request) => new URL(request.url).pathname).sort(),
+      localEntries: localStorage.length, policy: shell?.headers.get("content-security-policy"),
+      contentType: shell?.headers.get("x-content-type-options"), referrer: shell?.headers.get("referrer-policy"),
+      permissions: shell?.headers.get("permissions-policy"),
+    };
+  });
+  expect(storage.rejected).toBe(true);
+  expect(storage.localEntries).toBe(0);
+  expect(storage.cacheNames).toHaveLength(1);
+  expect(storage.paths).toEqual(["/offline/dossier-engine.js", "/offline/fixtures.js", "/offline/index.html",
+    "/offline/offline.css", "/offline/page.js", "/offline/store.js"]);
+  for (const directive of ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'", "script-src 'self'"]) {
+    expect(storage.policy).toContain(directive);
+  }
+  expect(storage.policy).not.toContain("nonce-");
+  expect(storage.contentType).toBe("nosniff");
+  expect(storage.referrer).toBe("no-referrer");
+  expect(storage.permissions).toBe("camera=(), microphone=(), geolocation=()");
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Offline capture" })).toBeVisible();

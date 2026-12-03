@@ -17,7 +17,7 @@ Model labels are recorded as supplied for this build log. The commit SHAs identi
 | 2. Plan | Approved | GPT-6.2 Sol (High) — auth, offline evidence, data model and trust decisions govern multiple implementation stages. | Referenced `next-best-practices`, `security-best-practices`, `better-auth-best-practices`, `frontend-design`, `tailwind-design-system`, `code-simplification`, `vitest`, and `playwright-best-practices`. Delivered [Stage 2 Plan](STAGE_2_PLAN.md), [AGENTS.md](../AGENTS.md) and this update. | Owner approved 24-hour workspaces, shared U-19 anchors, trust tiers and the online/offline CSP split. Artifact SHA recorded below. |
 | 3. Build | 3A–3C merged | GPT-6.2 Sol (High) — workspace isolation, capture integrity and independent trust decisions govern scout visibility. | Next.js foundation, synthetic auth, benchmark and trust engines, offline capture, Scout Radar, printable dossiers and trial workflows. | Stage-specific verification recorded below. |
 | 4. Test | Approved | GPT-6.2 Sol (Medium) — system contracts and core logic are settled. This stage expands deterministic coverage against the approved release matrix. | `vitest`, `playwright-best-practices`, `security-best-practices`. See the [Stage 4 test matrix](STAGE_4_TEST_MATRIX.md). | Local SQLite and Chromium. Browser and deployment gaps are recorded in the matrix. |
-| 5. Review | Pending | — | — | — |
+| 5. Review | Implemented for review | GPT-6.2 Sol (High) — safeguarding, adversarial authorization and evidence integrity cross storage and service boundaries. | `security-best-practices`, `better-auth-best-practices`, `next-best-practices` and `code-simplification`. See the [Stage 5 audit](STAGE_5_REVIEW.md). | Reviewed locally against the synthetic contest scope. Provider and device assumptions are recorded in the audit. |
 | 6. Document | Pending | — | — | — |
 | 7. Ship | Pending | — | — | — |
 | 8. Automate | Pending | — | — | — |
@@ -103,3 +103,11 @@ The [release matrix](STAGE_4_TEST_MATRIX.md) maps coverage to the Stage 2 checks
 Verified with a clean lockfile install, lint, typecheck, **60 unit tests**, **23 SQLite integration tests**, **5 Chromium tests** and the standalone production build. The npm audit reported zero vulnerabilities.
 
 GitHub Codex completed its review of `8d1b2e4b925cb35249d4cc2394d324a4371e0636` with zero findings and zero unresolved findings. The evidence pack is the only file changed after that review. [Review request](https://github.com/Mannnishh/scoutbharat/pull/4#issuecomment-7373177144) · [Review receipt](https://github.com/Mannnishh/scoutbharat/pull/4#issuecomment-7373216978) · [Review summary](https://github.com/Mannnishh/scoutbharat/pull/4#issuecomment-7373183062)
+
+### Stage 5 · Safeguarding, security and code review
+
+Model recorded as **GPT-6.2 Sol (High)**. Cross-module authorization, consent, storage and trust state changes warranted deeper review. Used `security-best-practices`, `better-auth-best-practices`, `next-best-practices` and `code-simplification`.
+
+The [Stage 5 review](STAGE_5_REVIEW.md) records six fixes and their regressions. It covers API role and object checks, fresh session and consent enforcement, latest benchmark visibility, appeal restoration, squad eligibility, aggregate-only device storage and launcher hydration. Provider eligibility, hosted checks and any real-minor intake remain separate release decisions.
+
+Verified with a clean lockfile install, lint, typecheck, **60 unit tests**, **26 SQLite integration tests**, **5 Chromium tests** and a standalone production build. The npm audit reported zero vulnerabilities.
