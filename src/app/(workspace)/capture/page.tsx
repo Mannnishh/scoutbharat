@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { CaptureSimulator } from "@/components/capture-simulator";
+import { DrillModes } from "@/components/drill-modes";
 import { resolveDemoSession } from "@/server/auth/demo-session";
 import { ownDemoProfile, readPassport } from "@/server/data/players";
 import { hubLabel } from "@/domain/hubs";
@@ -25,17 +25,19 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
   return (
     <div className="shell capture-layout studio-layout">
       <header className="workflow-heading"><p className="section-tag">Drill studio</p><h1>Capture a drill</h1>
-        <p>Run a synthetic benchmark attempt, connected or offline.</p></header>
+        <p>Practise with the live camera HUD or run a guided benchmark simulation online or offline.</p></header>
       {actor && passport && consent?.captureAllowed ? (
         <>
-          <Link href={`/passports/${passport.id}`}>Open sample passport</Link>
-          <CaptureSimulator key={passport.id} csrfToken={actor.projection.csrfToken} scores={passport.scores}
+          <a href={`/passports/${passport.id}`}>Open sample passport</a>
+          <DrillModes key={passport.id} expiresAt={actor.projection.expiresAt}>
+          <CaptureSimulator csrfToken={actor.projection.csrfToken} scores={passport.scores}
             player={{ initials: passport.initials, bracket: passport.ageBand, position: passport.position,
               hub: hubLabel(passport.stateCode, passport.districtCode) }} context={{
             account: actor.projection.workspaceId, profileId: passport.id, consentVersion: consent.version, expiresAt: actor.projection.expiresAt,
           }} />
+          </DrillModes>
         </>
-      ) : <p>{consent ? "Capture consent was withdrawn." : "Open a guardian workspace to capture."} <Link href="/demo">Guest Pass</Link></p>}
+      ) : <p>{consent ? "Capture consent was withdrawn." : "Open a guardian workspace to capture."} <a href="/demo">Guest Pass</a></p>}
     </div>
   );
 }

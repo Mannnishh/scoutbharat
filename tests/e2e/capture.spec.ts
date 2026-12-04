@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./observed-test";
 
+test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] } });
+
 async function startCapture(page: Page) {
   await page.goto("/demo");
   await page.getByRole("button", { name: "Guest Player" }).click();
@@ -100,16 +102,66 @@ test("the offline store keeps attempts for both owned players after switching", 
   expect(result.actual).toEqual(result.expected);
 });
 
-test("connected synthetic capture yields a review-ready result and accessible radar at 320px", async ({ page }) => {
+test("local camera HUD releases its stream and guided capture yields an accessible radar", async ({ page, context }) => {
+  test.slow();
   await page.setViewportSize({ width: 320, height: 800 });
   await startCapture(page);
+  const capture = await page.request.get("/capture");
+  expect(capture.headers()["permissions-policy"]).toBe("camera=(self), microphone=(), geolocation=()");
+  expect(capture.headers()["content-security-policy"]).toContain("media-src 'none'");
+  expect(capture.headers()["cache-control"]).toContain("no-store");
+  const writes: string[] = [];
+  const observeWrite = (request: import("@playwright/test").Request) => {
+    if (request.method() === "POST") writes.push(new URL(request.url()).pathname);
+  };
+  page.on("request", observeWrite);
+  await expect(page.locator("video")).toHaveCount(0);
+  await page.getByRole("button", { name: "Live Camera Mode" }).click();
+  const enable = page.getByRole("button", { name: "Enable camera" });
+  await expect(enable).toBeDisabled();
+  await page.getByRole("checkbox", { name: /I am 18 or older/ }).check();
+  const realGetUserMedia = await page.evaluateHandle(() => navigator.mediaDevices.getUserMedia);
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Test permission denial", "NotAllowedError"));
+  });
+  await enable.click();
+  await expect(page.getByRole("status").filter({ hasText: "Camera could not start" })).toBeVisible();
+  await page.evaluate((original) => { navigator.mediaDevices.getUserMedia = original; }, realGetUserMedia);
+  await realGetUserMedia.dispose();
+  await context.grantPermissions(["camera"]);
+  await enable.click();
+  const preview = page.getByLabel("Local camera preview");
+  await expect(preview).toBeVisible();
+  const track = await preview.evaluateHandle((video: HTMLVideoElement) => {
+    const stream = video.srcObject as MediaStream;
+    if (stream.getAudioTracks().length) throw new Error("Audio track present");
+    return stream.getVideoTracks()[0];
+  });
+  await expect.poll(() => track.evaluate((value) => value.readyState)).toBe("live");
+  await expect(page.getByRole("meter", { name: "Motion activity" })).toBeVisible();
+  await page.getByRole("button", { name: "Start drill timer" }).click();
+  await expect(page.getByRole("timer", { name: "Drill timer" })).not.toHaveText("0:00");
+  for (const width of [320, 360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectFits(page, width);
+  }
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.getByRole("button", { name: "Run Guided Simulation" }).click();
+  await expect(preview).toHaveCount(0);
+  await expect.poll(() => track.evaluate((value) => value.readyState)).toBe("ended");
+  await track.dispose();
+  expect(writes).toEqual([]);
+  page.off("request", observeWrite);
   await page.getByRole("checkbox", { name: "Course marked and clear" }).check();
   await page.getByRole("button", { name: "Show liveness gestures" }).click();
   await expect(page.getByRole("listitem")).toHaveCount(2);
   await page.getByRole("button", { name: "Save synthetic attempt" }).click();
   await expect(page.getByText(/review_ready · Synthetic attempt saved/)).toBeVisible();
   await expectFits(page, 320);
+  const passport = page.waitForResponse((response) => response.request().resourceType() === "document" &&
+    new URL(response.url()).pathname.startsWith("/passports/"));
   await page.getByRole("link", { name: "Open sample passport" }).click();
+  expect((await passport).headers()["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
   await expect(page.getByRole("img", { name: "Three-axis benchmark radar" })).toBeVisible();
   await expect(page.getByRole("row", { name: /20 m sprint P70 review_ready/ })).toBeVisible();
   await expectFits(page, 320);

@@ -14,6 +14,7 @@ test("landing links to the synthetic demo with secure headers and no model reque
   expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
   expect(response?.headers()["permissions-policy"]).toContain("camera=()");
   await expect(page.getByRole("heading", { name: "Every ground has talent." })).toBeVisible();
+  await expect(page.locator(".scene-passport .player-card")).toBeInViewport();
   await expect(page.getByRole("heading", { name: "Initial Synthetic Calibration References" })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
@@ -52,6 +53,9 @@ test("desktop scroll pins the stage and advances all three football beats", asyn
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const stage = page.locator(".story-stage");
+  await expect(page.locator(".scene-passport .player-card")).toBeInViewport();
+  await expect(page.locator(".night-stadium")).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Margao" })).toBeInViewport();
   await expect(stage).toHaveCSS("position", "sticky");
   await expect(stage).toHaveAttribute("data-beat", "calibrate");
   await expect.poll(() => page.locator(".stadium-football").evaluate((canvas: HTMLCanvasElement) =>
@@ -68,7 +72,7 @@ test("desktop scroll pins the stage and advances all three football beats", asyn
     Math.abs(element.getBoundingClientRect().top - document.querySelector(".site-header")!.getBoundingClientRect().bottom))).toBeLessThan(2);
   await scroll(.9);
   await expect(stage).toHaveAttribute("data-beat", "passport");
-  await expect(page.locator(".scene-passport")).toHaveCSS("opacity", "1");
+  await expect.poll(() => page.locator(".scene-pitch").evaluate((element) => Number(getComputedStyle(element).opacity))).toBeLessThan(.85);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(stage).toHaveCSS("display", "contents");
   await expect(page.getByRole("button", { name: "Margao" })).toBeVisible();

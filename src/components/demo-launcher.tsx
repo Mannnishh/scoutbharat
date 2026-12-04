@@ -67,7 +67,7 @@ function useDemoActions(initialSession: DemoSession | null) {
 export function MatchdayControls({ initialSession }: { initialSession: DemoSession }) {
   const { hydrated, session, busy, message, select, close, run } = useDemoActions(initialSession);
   return <details className="matchday-switch">
-    <summary>Switch or sign out</summary>
+    <summary><strong>{personaDetails[initialSession.persona].label}</strong><span>Switch or sign out</span></summary>
     <div>
       {personas.filter((persona) => persona !== session?.persona).map((persona) => (
         <button key={persona} type="button" className="text-button" disabled={!hydrated || busy}

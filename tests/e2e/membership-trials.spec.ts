@@ -29,7 +29,7 @@ test("a guardian signs up, signs back in, applies to a trial, and can withdraw c
   await login.getByLabel("Password").fill(password);
   await login.getByRole("button", { name: "Sign in to ScoutBharat" }).click();
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
-  await page.getByRole("link", { name: "Trials", exact: true }).click();
+  await page.getByRole("link", { name: "Open Trials", exact: true }).click();
   const filters = page.getByRole("form", { name: "Filter district trials" });
   await filters.getByLabel("State").selectOption("MN");
   await filters.getByLabel("Age bracket").selectOption("U-15");
@@ -45,10 +45,10 @@ test("a guardian signs up, signs back in, applies to a trial, and can withdraw c
   await page.reload();
   await expect(imphal.getByText("Application saved.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await page.getByRole("link", { name: "Join", exact: true }).click();
+  await page.getByRole("link", { name: "Player / Guardian", exact: true }).click();
   await page.getByRole("button", { name: "Withdraw guardian consent" }).click();
   await expect(page.getByRole("button", { name: "Withdraw guardian consent" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Trials", exact: true }).click();
+  await page.getByRole("link", { name: "Open Trials", exact: true }).click();
   await expect(page.getByText("Active guardian consent is required to apply.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Apply for trial" })).toHaveCount(0);
 });

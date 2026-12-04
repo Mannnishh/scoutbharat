@@ -6,6 +6,7 @@ test("filters Radar, denies foreign access, prints A4, and completes the visible
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/demo");
   await page.getByRole("button", { name: "Guest Scout" }).click();
+  await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();
   await page.getByRole("link", { name: "Scout Radar" }).click();
   await expect(page.getByRole("heading", { name: "Scout Radar" })).toBeVisible();
   await page.getByRole("combobox", { name: "State", exact: true }).selectOption("MN");

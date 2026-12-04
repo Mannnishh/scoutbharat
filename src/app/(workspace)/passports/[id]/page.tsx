@@ -36,7 +36,7 @@ export default async function PassportPage({ params }: { params: Promise<{ id: s
       <header className="workflow-heading"><p className="section-tag">Sample Profile</p><h1>Player passport</h1>
         <p>{passport.initials} · {passport.ageBand} · {passport.position}</p>
         <div className="workflow-links">
-          {passport.consent?.captureAllowed && <Link href={`/capture?player=${passport.id}`}>Capture another drill</Link>}
+          {passport.consent?.captureAllowed && <a href={`/capture?player=${passport.id}`}>Capture another drill</a>}
           <Link className="button button-persona" href={`/dossiers/${passport.id}/print`}>Print Tactical Dossier</Link>
         </div>
       </header>

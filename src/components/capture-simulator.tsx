@@ -174,7 +174,7 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
     <div className="studio-grid">
     <section className="capture-panel dugout" aria-labelledby="capture-setup">
       <h2 id="capture-setup">Set up the drill</h2>
-      <p>Mark the course, clear the running area, and keep both ends in view. This demo simulates measurements and uses no camera.</p>
+      <p>Mark the course and clear the running area. Guided simulation uses sample measurements.</p>
       <label className="capture-check"><input type="checkbox" checked={ready} disabled={busy}
         onChange={(event) => { setReady(event.target.checked); setPrompt(null); setAttempt(null); }} /> Course marked and clear</label>
       <fieldset className="drill-picker" disabled={busy}><legend>Drill</legend>

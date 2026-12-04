@@ -15,7 +15,9 @@ export function DrillField({ drill, run = 0 }: { drill: Drill; run?: number }) {
       <path className="telemetry-field" d="M11 12H277V140H11Z M144 12V140 M11 43H58V109H11 M277 43H230V109H277Z" />
       <circle cx="144" cy="76" r="20" className="telemetry-field"/>
       <path key={drill} className="telemetry-route" d={paths[drill]} pathLength="100" />
-      <circle key={drill + run + "-ball"} className="telemetry-ball" data-drill={drill} cx="0" cy="0" r="4.4" />
+      <g key={drill + run + "-ball"} className="telemetry-ball" data-drill={drill}>
+        <circle r="5.2" /><path d="m0-2 2 1v2l-2 1-2-1v-2Zm0-3v3m-2 3-2 2m6-2 2 2" fill="#203027" stroke="#203027" strokeWidth=".7" />
+      </g>
       {drill === "illinois" && [73, 143, 215].map((x) => <path key={x} d={`M${x - 5} 44l5 -10 5 10z`} className="telemetry-cone"/>)}
     </svg>;
 }
