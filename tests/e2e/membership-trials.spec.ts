@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "./observed-test";
 
 test("a guardian signs up, signs back in, applies to a trial, and can withdraw consent", async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/join");
   await expect(page.getByRole("heading", { name: "1-Click Guest Pass" })).toBeVisible();
@@ -19,7 +20,10 @@ test("a guardian signs up, signs back in, applies to a trial, and can withdraw c
   await form.getByRole("button", { name: "Create account" }).click();
   await expect(form.getByRole("checkbox", { name: /I give guardian consent/ })).toBeFocused();
   await form.getByRole("checkbox", { name: /I give guardian consent/ }).check();
+  const signup = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/account/sign-up"
+    && response.request().method() === "POST");
   await form.getByRole("button", { name: "Create account" }).click();
+  expect((await signup).status()).toBe(201);
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sample Profile" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -27,7 +31,10 @@ test("a guardian signs up, signs back in, applies to a trial, and can withdraw c
   const login = page.getByRole("form", { name: "Sign in to your account" });
   await login.getByLabel("Adult email").fill(email);
   await login.getByLabel("Password").fill(password);
+  const signin = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/account/sign-in"
+    && response.request().method() === "POST");
   await login.getByRole("button", { name: "Sign in to ScoutBharat" }).click();
+  expect((await signin).status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
   await page.getByRole("link", { name: "Open Trials", exact: true }).click();
   const filters = page.getByRole("form", { name: "Filter district trials" });

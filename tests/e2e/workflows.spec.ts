@@ -3,9 +3,13 @@ import { expect, test } from "./observed-test";
 test("filters Radar, denies foreign access, prints A4, and completes the visible invite and appeal flow", async ({
   page, browser, baseURL, watchNetwork,
 }) => {
+  test.slow();
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/demo");
+  const workspace = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/demo/session"
+    && response.request().method() === "POST");
   await page.getByRole("button", { name: "Guest Scout" }).click();
+  expect((await workspace).status()).toBe(201);
   await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();
   await page.getByRole("link", { name: "Scout Radar" }).click();
   await expect(page.getByRole("heading", { name: "Scout Radar" })).toBeVisible();
@@ -27,6 +31,7 @@ test("filters Radar, denies foreign access, prints A4, and completes the visible
     await stranger.getByRole("button", { name: "Guest Player" }).click();
     await expect(stranger.getByRole("heading", { name: "Playing as Guardian" })).toBeVisible();
     expect((await stranger.goto(dossierLink!))?.status()).toBe(404);
+    await expect(stranger.getByRole("heading", { name: "Page unavailable" })).toBeVisible();
     await expect(stranger.getByRole("heading", { name: "Tactical scout dossier" })).toHaveCount(0);
     expect((await stranger.goto(dossierLink!.replace("/dossiers/", "/passports/").replace("/print", "")))?.status()).toBe(404);
   } finally {

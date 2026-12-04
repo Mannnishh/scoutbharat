@@ -6,6 +6,7 @@ import { resolveDemoSession } from "@/server/auth/demo-session";
 import { resolveMemberSession } from "@/server/auth/member-session";
 import { MatchdayNav } from "@/components/matchday-nav";
 import { HeaderClearance } from "@/components/header-clearance";
+import { SiteNavigation } from "@/components/site-navigation";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -27,16 +28,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <header className="site-header">
           <div className="shell nav">
             <a className="wordmark" href="/" aria-label="ScoutBharat home"><span aria-hidden="true" />ScoutBharat</a>
-            <nav className="primary-nav" aria-label="Main navigation">
-              <a className="nav-link" href="/">Home</a>
-              <a className="nav-link" href="/capture">Drill Arena</a>
-              <a className="nav-link" href="/trials">Open Trials</a>
-              <a className="nav-link" href="/scout">Scout Radar</a>
-            </nav>
-            <nav className="entry-nav" aria-label="Account access">
-              <a className="nav-link" href="/demo">Guest Pass</a>
-              <a className="nav-entry" href="/join">{member ? accountRole : "Sign In / Join Free"}</a>
-            </nav>
+            <SiteNavigation accountLabel={member ? accountRole : "Sign In / Join Free"} />
           </div>
           {session && <MatchdayNav session={session.projection} />}
         </header>
