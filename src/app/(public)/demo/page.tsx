@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { DemoLauncher } from "@/components/demo-launcher";
-import { resolveDemoSession } from "@/server/auth/demo-session";
+import { ProspectBuilder } from "@/components/prospect-builder";
+import { WorkflowButton } from "@/components/workflow-forms";
+import { resolveDemoSession, resolveWorkspaceIdentity } from "@/server/auth/demo-session";
+import { resolveMemberSession } from "@/server/auth/member-session";
+import { teacherEndorsementOptions } from "@/server/data/endorsements";
+import { listCustomProspects } from "@/server/data/prospects";
+import Link from "next/link";
 
-export const metadata: Metadata = { title: "Contest demo", robots: { index: false } };
+export const metadata: Metadata = { title: "Guest Pass", robots: { index: false } };
 export const runtime = "nodejs";
 
 export default async function DemoPage() {
@@ -11,26 +17,51 @@ export default async function DemoPage() {
   const current = requestHeaders.has("cookie")
     ? await resolveDemoSession(requestHeaders).catch(() => null)
     : null;
+  const actor = current ? await resolveWorkspaceIdentity(requestHeaders) : null;
+  const member = current ? null : await resolveMemberSession(requestHeaders);
+  const custom = actor?.role === "player_guardian" ? await listCustomProspects(actor) : [];
+  const assignments = actor?.role === "coach_teacher" ? await teacherEndorsementOptions(actor) : [];
   return (
     <div className="shell demo-layout">
       <div className="demo-copy">
-        <h1>Contest demo</h1>
-        <p>Explore a fictional district football workspace as a guardian, PT teacher, or academy scout.</p>
-        <p className="demo-notice">Synthetic profiles only. No camera, video upload, or personal information is needed.</p>
-        <DemoLauncher initialSession={current?.projection ?? null} />
+        <h1>Guest Pass</h1>
+        <p>Choose a role to open a private 24-hour football workspace.</p>
+        <p className="demo-notice">Guest workspaces use sample profiles. No email, camera or uploads required.</p>
+        <DemoLauncher initialSession={current?.projection ?? null} memberActive={!!member} />
+        {!current && !member && <p><Link className="nav-link" href="/join">Sign in or create an account</Link></p>}
       </div>
-      <aside className="fixture" aria-labelledby="fixture-title">
-        <p className="fixture-kind">Synthetic passport</p>
-        <h2 id="fixture-title">A.K. <span>U-15</span></h2>
-        <p>Midfielder</p>
-        <h3>Initial Synthetic Calibration References</h3>
+      <aside className="fixture dugout tactical-portal" aria-labelledby="fixture-title">
+        <h2 id="fixture-title">Choose a matchday role</h2>
         <dl>
-          <div><dt>20 m sprint</dt><dd>P70</dd></div>
-          <div><dt>Illinois shuttle</dt><dd>P50</dd></div>
-          <div><dt>Wall pass</dt><dd>P50</dd></div>
+          <div><dt>Player &amp; Guardian</dt><dd>Simulate a drill, keep an offline attempt or build a fictional passport.</dd></div>
+          <div><dt>School PT Teacher / Coach</dt><dd>Record school or squad provenance within an assigned roster.</dd></div>
+          <div><dt>Verified Academy Scout</dt><dd>Compare consented synthetic results and send a trial invite.</dd></div>
         </dl>
-        <p className="fixture-note">Illustrative scores. The example is available without a workspace.</p>
+        <h3>Initial Synthetic Calibration References</h3>
+        <p className="fixture-note">Illustrative scores are available on the home pitch.</p>
       </aside>
+      {actor?.role === "player_guardian" && <section className="demo-tools">
+        <h2>Build Your Synthetic Player Card</h2>
+        <p>Choose fictional presets. Cards start private and show scores after capture.</p>
+        <ProspectBuilder csrfToken={actor.csrfToken} count={custom.length} />
+        {custom.length > 0 && <nav className="workflow-links" aria-label="Saved synthetic players">
+          {custom.map((profile) => <Link key={profile.id} href={`/passports/${profile.id}`}>{profile.initials} · {profile.position}</Link>)}
+        </nav>}
+      </section>}
+      {actor?.role === "coach_teacher" && <section id="teacher-desk" className="demo-tools">
+        <h2>Teacher endorsement desk</h2><p>School assignments and squad rosters determine which actions are available.</p>
+        <ul className="workflow-list match-timeline">{assignments.map((entry) => <li key={entry.id + (entry.squadId ?? "")}>
+          <h3>{entry.initials}</h3>
+          <div className="workflow-links">
+            {entry.schoolBenchmarkId && <WorkflowButton path={`/api/v1/players/${entry.id}/endorsements`}
+              method="POST" csrfToken={actor.csrfToken} label="Record school endorsement" success="School endorsement recorded."
+              body={{ pathway: "school", benchmarkId: entry.schoolBenchmarkId, gradeConsistency: "unavailable" }} />}
+            {entry.squadId && <WorkflowButton path={`/api/v1/players/${entry.id}/endorsements`}
+              method="POST" csrfToken={actor.csrfToken} label="Open squad confirmation" success="Squad confirmation opened."
+              body={{ pathway: "squad", squadId: entry.squadId }} />}
+          </div>
+        </li>)}</ul>
+      </section>}
     </div>
   );
 }

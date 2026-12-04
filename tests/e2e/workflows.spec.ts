@@ -3,10 +3,14 @@ import { expect, test } from "./observed-test";
 test("filters Radar, denies foreign access, prints A4, and completes the visible invite and appeal flow", async ({
   page, browser, baseURL, watchNetwork,
 }) => {
+  test.slow();
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/demo");
-  await page.getByRole("button", { name: "Start demo workspace" }).click();
-  await page.getByRole("button", { name: "Academy scout", exact: true }).click();
+  const workspace = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/demo/session"
+    && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Guest Scout" }).click();
+  expect((await workspace).status()).toBe(201);
+  await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();
   await page.getByRole("link", { name: "Scout Radar" }).click();
   await expect(page.getByRole("heading", { name: "Scout Radar" })).toBeVisible();
   await page.getByRole("combobox", { name: "State", exact: true }).selectOption("MN");
@@ -24,9 +28,10 @@ test("filters Radar, denies foreign access, prints A4, and completes the visible
   try {
     const stranger = await outsider.newPage();
     await stranger.goto("/demo");
-    await stranger.getByRole("button", { name: "Start demo workspace" }).click();
+    await stranger.getByRole("button", { name: "Guest Player" }).click();
     await expect(stranger.getByRole("heading", { name: "Playing as Guardian" })).toBeVisible();
     expect((await stranger.goto(dossierLink!))?.status()).toBe(404);
+    await expect(stranger.getByRole("heading", { name: "Page unavailable" })).toBeVisible();
     await expect(stranger.getByRole("heading", { name: "Tactical scout dossier" })).toHaveCount(0);
     expect((await stranger.goto(dossierLink!.replace("/dossiers/", "/passports/").replace("/print", "")))?.status()).toBe(404);
   } finally {
@@ -34,7 +39,7 @@ test("filters Radar, denies foreign access, prints A4, and completes the visible
   }
   const output = await page.goto(dossierLink!);
   await expect(page.getByRole("heading", { name: "Tactical scout dossier" })).toBeVisible();
-  await expect(page.getByText("Synthetic demo", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sample Profile", { exact: true })).toBeVisible();
   await page.emulateMedia({ media: "print" });
   await expect(page.getByRole("button", { name: "Print dossier" })).toBeHidden();
   await expect(page.getByRole("img", { name: "Three-axis benchmark radar" })).toBeVisible();

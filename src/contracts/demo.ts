@@ -9,7 +9,7 @@ export const personaDetails = {
   scout: { label: "Academy scout", role: "verified_scout", description: "Represents a verified academy in this workspace." },
 } as const satisfies Record<Persona, { label: string; role: string; description: string }>;
 
-export const startSchema = z.strictObject({});
+export const startSchema = z.strictObject({ persona: z.enum(personas).optional() });
 export const personaSchema = z.strictObject({ persona: z.enum(personas) });
 
 export type DemoSession = {

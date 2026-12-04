@@ -1,5 +1,6 @@
 import { getAuth } from "@/server/auth/auth";
 import { requireCsrf, resolveDemoSession } from "@/server/auth/demo-session";
+import { resolveMemberSession } from "@/server/auth/member-session";
 import { AUTH_BODY_BYTES, handleRequest, HttpError, json, readJson, requireOrigin } from "@/server/data/http";
 import { z } from "zod";
 
@@ -24,8 +25,9 @@ export async function POST(request: Request) {
     await readJson(request, z.strictObject({}), AUTH_BODY_BYTES);
     if (new URL(request.url).pathname !== "/api/auth/sign-out") throw new HttpError(404, "auth_route_unavailable");
     const session = await resolveDemoSession(request.headers);
-    if (!session) throw new HttpError(401, "session_expired");
-    requireCsrf(request.headers, session.projection.csrfToken);
+    const csrf = session?.projection.csrfToken ?? (await resolveMemberSession(request.headers))?.csrfToken;
+    if (!csrf) throw new HttpError(401, "session_expired");
+    requireCsrf(request.headers, csrf);
     const response = await getAuth().api.signOut({ headers: request.headers, asResponse: true });
     if (!response.ok) throw new HttpError(503, "session_unavailable");
     return json({ signedOut: true }, 200, response);

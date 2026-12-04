@@ -13,7 +13,7 @@ export default async function InvitesPage({ searchParams }: { searchParams: Prom
   const actor = await resolveWorkspaceIdentity(await headers());
   const scout = actor?.role === "verified_scout";
   if (!actor || (!scout && actor.role !== "player_guardian")) return <div className="shell workflow-layout">
-    <h1>Trial invites</h1><p>Open a guardian or scout persona in the <Link href="/demo">contest demo</Link>.</p></div>;
+    <h1>Trial invites</h1><p>Open a guardian or scout workspace with a <Link href="/demo">Guest Pass</Link>.</p></div>;
   await consumeLimit(`trial:read:${actor.userId}`, 60, 60_000);
   const { cursor } = await searchParams;
   const page = await listInvites(actor, { cursor: typeof cursor === "string" && cursor.length <= 256 ? cursor : undefined }, randomUUID())
@@ -22,9 +22,9 @@ export default async function InvitesPage({ searchParams }: { searchParams: Prom
       throw error;
     });
   return <div className="shell workflow-layout">
-    <header className="workflow-heading"><h1>Trial invites</h1><p>Trial arrangements in this synthetic workspace.</p></header>
+    <header className="workflow-heading"><p className="section-tag">Matchday schedule</p><h1>Trial invites</h1><p>Trial arrangements in this synthetic workspace.</p></header>
     {!page.data.length && <p>No trial invites yet. {scout && <Link href="/scout">Find a prospect in Scout Radar.</Link>}</p>}
-    <ul className="workflow-list">{page.data.map((invite) => {
+    <ul className="workflow-list match-timeline">{page.data.map((invite) => {
       const path = `/api/v1/trial-invites/${invite.id}`;
       return <li key={invite.id}>
         <div className="row-heading"><h2>{invite.initials}</h2><span className="workflow-status">{invite.status}</span></div>

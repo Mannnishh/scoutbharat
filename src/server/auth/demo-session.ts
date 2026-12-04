@@ -8,7 +8,7 @@ import { HttpError } from "@/server/data/http";
 import { getAuth } from "./auth";
 import { authSecret } from "./config";
 
-function signedValue(context: string, id: string) {
+export function signedValue(context: string, id: string) {
   return createHmac("sha256", authSecret()).update(JSON.stringify([context, id])).digest("base64url");
 }
 

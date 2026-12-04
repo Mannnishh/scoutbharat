@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.29",
+    "@fontsource/barlow": "5.3.0",
+    "@fontsource/barlow-condensed": "5.3.0",
     "@libsql/client": "0.18.0",
     "@tailwindcss/postcss": "4.3.5",
     "better-auth": "1.7.29",
@@ -28,17 +30,23 @@
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
     "tailwindcss": "4.3.5",
+    "three": "0.187.0",
     "zod": "4.6.7"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "overrides": {
-    "@esbuild-kit/core-utils": { "esbuild": "0.28.2" }
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.28.2"
+    }
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",

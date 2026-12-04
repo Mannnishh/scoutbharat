@@ -30,7 +30,7 @@ export async function findProspects(actor: WorkflowActor, filters: ScoutFilters,
     if (!latest.has(key)) latest.set(key, row);
   }
   const results = new Map<string, { id: string; initials: string; position: string; state: string; district: string | null;
-    band: string; order: number; scores: { drill: string; tier: string; percentile: number }[] }>();
+    band: string; order: number; scores: { drill: (typeof rows)[number]["drill"]; tier: (typeof rows)[number]["tier"]; percentile: number }[] }>();
   for (const row of latest.values()) {
     const year = new Date(row.createdAt + 330 * 60_000).getUTCFullYear();
     const band = ageBand(row.dob, `${year}-01-01`);

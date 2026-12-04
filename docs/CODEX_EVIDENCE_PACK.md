@@ -9,6 +9,10 @@
 
 Model labels are recorded as supplied for this build log. The commit SHAs identify the recorded artifacts.
 
+### Animation skills · UI upgrade preparation
+
+Installed `find-animation-opportunities` and `improve-animations` project-locally for Codex from `emilkowalski/skills` at `f2a50de0df80919bea4a498af1c7d2b38bce5ebf`. All four files under the two new skill directories decoded as strict UTF-8 Markdown. The inventory and script-pattern scan found no executable files, binaries, symlinks or suspicious script patterns. The upstream text references optional sibling skills for choreography and delegated execution review. The two installed skills cover motion discovery and audit planning. [Source](https://github.com/emilkowalski/skills)
+
 ## Eight build stages
 
 | Stage | Status | Model and rationale | Capabilities and artifacts | Verification |
@@ -126,3 +130,60 @@ Verification on the reviewed revision passed lint, typecheck, **60 unit tests**,
 ### Stage 6 · Contest demo documentation
 
 GitHub Codex completed review of `751e57b7d4d0b6dbf9fe187fe06a93f0ae5c7e18` with zero findings. The evidence pack is the only file updated after that review. [Review request](https://github.com/Mannnishh/scoutbharat/pull/6#issuecomment-7374676196) · [Review receipt](https://github.com/Mannnishh/scoutbharat/pull/6#issuecomment-7374713600) · [Review summary](https://github.com/Mannnishh/scoutbharat/pull/6#issuecomment-7374681023)
+
+### Football-first UI overhaul
+
+Model recorded as **GPT-6.2 Sol (High)**. Consulted `frontend-design`, `tailwind-design-system`, `find-animation-opportunities`, `improve-animations`, `next-best-practices`, `security-best-practices`, `code-simplification`, `vitest` and `playwright-best-practices`.
+
+- Added an original stadium and player card system, Matchday navigation, a Guardian card builder, an interactive drill studio, a passport provenance timeline, and updated scout, invite and appeal views. Typography uses two same-origin Barlow WOFF2 faces.
+- The motion audit kept feedback on press, pitch selection, card tilt, and the drill path. Decorative flag motion runs once, layout stays stable, and reduced motion disables decorative animation and tilt. No 3D runtime or external font host is present.
+- The new guardian-only endpoint accepts fictional presets, derives DOB on the server, and creates at most three private profiles per workspace. The API uses same-origin and CSRF checks, rate limiting, fresh authorization and transaction-scoped audit. New cards start without evidence. School and squad actions stay attached to the assigned teacher or eligible voter. Teacher access to protected passport data remains blocked.
+
+Verification passed with a clean lockfile install, lint, typecheck, **61 unit tests**, **27 SQLite integration tests**, **6 Chromium tests**, the standalone production build, and npm audit with zero vulnerabilities. Chromium measured **205,020 bytes** on the initial landing load including both fonts (200.2 KiB of the 250 KiB budget). It also checked 320, 360 and 768 px overflow, same-origin traffic, offline sync, reduced motion, the custom player flow, the teacher action, and A4 printing. Physical-device motion and cross-browser offline behavior remain unverified.
+
+### Obsidian editorial and football scroll experience
+
+- The project owner superseded the visual restriction in Stage 2 §6 for gradients, translucent glass and layered depth. This applies to the visual system. Local assets, synthetic-only handling, strict CSP and accessibility remain release constraints.
+- Used `ui-ux-pro-max` for the editorial and unobscured-focus review, `frontend-design` and `tailwind-design-system` for theme and responsive controls, the two animation skills for motion selection and audit, and `security-best-practices` for the client rendering and device-storage review.
+- Desktop scroll drives the procedural football, reticle, verification layers and passport scene. Narrow screens and reduced-motion users get all three scenes in normal flow. The header stays in document flow and publishes its measured height for scroll offsets. The simulator uses local Canvas/SVG and retains the existing auth and evidence pathways.
+- Addressed the prior Codex review on PR #7. Profile switches retain pending attempts for the same guardian workspace and sync only the active player. Live drill results are tracked by drill so saving another measurement leaves an existing retest visible. [Queue finding](https://github.com/Mannnishh/scoutbharat/pull/7#discussion_r4789150952) · [Trust-display finding](https://github.com/Mannnishh/scoutbharat/pull/7#discussion_r4789150967)
+- The landing budget stayed at 250 KiB. Chromium measured 242,534 bytes (236.9 KiB), including both self-hosted fonts. Coverage verifies the desktop beat transitions, static reduced-motion layout, header clearance on signed-in mobile views, and both prior review fixes.
+
+Verification passed lint, typecheck, **61 unit tests**, **27 SQLite integration tests**, **8 Chromium tests**, the standalone production build and npm audit with zero vulnerabilities.
+
+### Stage 6.5A · Accounts, Guest Pass and district trials
+
+Model recorded as **GPT-6.2 Sol (High)**. Persistent credentials, tenant isolation, consent and trial publishing all change who can act on stored data. Used `better-auth-best-practices`, `next-best-practices`, `security-best-practices`, `code-simplification`, `vitest` and `playwright-best-practices`.
+
+- `/join` creates persistent adult accounts on loopback with local SQLite. A single transaction provisions the restricted workspace, Better Auth password hash, membership and any private sample passport and consent. Better Auth manages sign-in and session cookies. The credential routes enforce exact Origin, expiring form CSRF, an 8 KiB JSON cap and atomic network/account rate limits.
+- All four player brackets require adult and guardian confirmation for a fictional profile. The sample confirmation permits trial applications and can be withdrawn. Capture and scout sharing stay disabled for these profiles. Real-minor enrollment requires verified guardian consent before data collection. The hosted contest deployment uses guest workspaces and samples.
+- `/join` and `/demo` launch Guest Player, Guest Coach and Guest Scout directly into isolated 24-hour workspaces. Public copy identifies sample profiles, listings and calibration evidence.
+- `/trials` filters the board by state, bracket and position. Migration `0004_district_trials_and_membership.sql` adds memberships, trials and applications and seeds five clearly marked listings dated 7–27 days after migration. Restricted coach/scout accounts begin pending. Publishing requires trusted operator verification of the account and email, plus verification of the same-workspace academy for scouts. Guest postings are visible only inside the originating workspace.
+- One-click applications use the current session's own eligible player profile. A unique trial/profile constraint and a transactional audit event keep retries idempotent. Withdrawal blocks later applications and removes existing applications for the withdrawn scope. List projections and audit events omit credentials, private profile data and request bodies.
+
+The Chromium run caught a first click being lost while the filtered board hydrated. Interactive buttons now wait for hydration, and the board reads saved applications from SQLite after reload.
+
+Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**, **33 SQLite integration tests**, **9 Chromium tests**, the standalone production build and `git diff --check`. `npm run db:generate` reported no schema drift and `npm audit` reported zero vulnerabilities. Chromium measured **242,880 bytes** on the initial landing load and checked the account and trial pages at 320 px.
+
+### Stage 6.5B · Local camera HUD and stadium experience
+
+Model recorded as **GPT-6.2 Sol (High)**. Used `ui-ux-pro-max`, `frontend-design`, `tailwind-design-system`, `find-animation-opportunities`, `improve-animations`, `next-best-practices`, `security-best-practices`, and `playwright-best-practices`.
+
+- Stage 6.5A adds local persistent adult accounts, direct Guest Pass roles, and a district trials board with scoped publishing and consented applications. Stage 6.5B adds a memory-only camera HUD to the guardian guest Drill Arena and gives those workflows a common navigation, footer and editorial visual system.
+- Camera practice requires an adult self-confirmation and a separate browser permission. The preview uses a video-only `MediaStream`. A 48 × 27 in-memory sample feeds a motion activity meter eight times per second. The gesture, ball ring and stopwatch assist practice. The live preview has no score, recording, upload or persistence path. Guided Simulation is the separate synthetic benchmark workflow.
+- Full-document links into and out of `/capture` apply the destination's permissions policy. Only `/capture` permits same-origin camera access. Microphone and location stay denied. Strict script nonces, `media-src 'none'`, no-referrer and no-store enforce the existing transport boundaries. The app releases camera tracks on mode switch, interruption, tab hide, navigation and guest-session expiry.
+- The landing scene uses layered SVG stands, lights, goal netting, touchlines, flags and dugouts with a procedural Canvas football. Four district passports are selectable in the opening view. Below it, scroll separates the verification layers above the practice pitch before the trials and passports links. Decorative motion runs briefly or follows scroll, and reduced motion uses a static layout. Both fonts are served locally.
+
+Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**, **33 SQLite integration tests**, **9 Chromium tests**, and the standalone production build. The npm audit reported zero vulnerabilities. The landing transferred **248,941 bytes** (243.1 KiB), under the retained 250 KiB budget. Browser coverage includes the fake camera and denied-permission paths, zero writes during live preview, ended video tracks after mode switch, width checks from 320 px to desktop, keyboard focus, reduced motion, and grayscale A4 print. Physical webcams and mobile-browser permission prompts remain unverified.
+
+### Stage 6.5B v3 · Three.js stadium from the supplied prototype
+
+Model recorded as **GPT-6.2 Sol (High)**. Used `ui-ux-pro-max`, `frontend-design`, `tailwind-design-system`, `find-animation-opportunities`, `improve-animations`, `next-best-practices`, `security-best-practices`, and `playwright-best-practices`.
+
+- Rebuilt the landing around the five prototype chapters. The stadium includes the original turf JPEG, the stitched match-ball shader, floodlights and the training pitch. The Radar chapter contains the district selectors, animated ratings and the tilt passport. The Trials chapter uses a clipped sticky town track.
+- Pinned Three.js and its types to `0.187.0`. The WebGL chunk loads after the main page is ready. The static SVG and Canvas view handles unavailable WebGL and reduced motion. Turf and grain use same-origin files, and Barlow Condensed 800 is bundled locally.
+- Applied the prototype colours and condensed typography to the shared shell. The mobile menu starts expanded and can be toggled. Button links on workflow pages use button styling, including the print dossier link. A4 print continues to use grayscale.
+- Kept the live camera HUD and Guided Simulation. The camera policy still permits video on `/capture` only. Browser coverage verifies denied permission, video track release and same-origin preview with zero upload writes.
+- The strict CSP check caught the framework's inline styles on access-denied 404 screens. A shared stylesheet-based screen now preserves both the generic 404 response and the nonce policy.
+
+Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**, **33 SQLite integration tests**, **10 Chromium tests**, and the standalone production build. The npm audit reported zero vulnerabilities. Browser tests observed no CSP console violations, third-party requests or raw media traffic. The reduced-motion landing transferred **249,913 bytes (244.1 KiB)** against a 250 KiB budget. The WebGL landing with the original turf transferred **488,651 bytes (477.2 KiB)** against a 500 KiB budget. Layout checks covered 320, 360, 768 and desktop widths. Chromium used software WebGL and a fake camera device.
