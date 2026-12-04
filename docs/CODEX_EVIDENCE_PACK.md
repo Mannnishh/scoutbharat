@@ -150,3 +150,17 @@ Verification passed with a clean lockfile install, lint, typecheck, **61 unit te
 - The landing budget stayed at 250 KiB. Chromium measured 242,534 bytes (236.9 KiB), including both self-hosted fonts. Coverage verifies the desktop beat transitions, static reduced-motion layout, header clearance on signed-in mobile views, and both prior review fixes.
 
 Verification passed lint, typecheck, **61 unit tests**, **27 SQLite integration tests**, **8 Chromium tests**, the standalone production build and npm audit with zero vulnerabilities.
+
+### Stage 6.5A · Accounts, Guest Pass and district trials
+
+Model recorded as **GPT-6.2 Sol (High)**. Persistent credentials, tenant isolation, consent and trial publishing all change who can act on stored data. Used `better-auth-best-practices`, `next-best-practices`, `security-best-practices`, `code-simplification`, `vitest` and `playwright-best-practices`.
+
+- `/join` creates persistent adult accounts on loopback with local SQLite. A single transaction provisions the restricted workspace, Better Auth password hash, membership and any private sample passport and consent. Better Auth manages sign-in and session cookies. The credential routes enforce exact Origin, expiring form CSRF, an 8 KiB JSON cap and atomic network/account rate limits.
+- All four player brackets require adult and guardian confirmation for a fictional profile. The sample confirmation permits trial applications and can be withdrawn. Capture and scout sharing stay disabled for these profiles. Real-minor enrollment requires verified guardian consent before data collection. The hosted contest deployment uses guest workspaces and samples.
+- `/join` and `/demo` launch Guest Player, Guest Coach and Guest Scout directly into isolated 24-hour workspaces. Public copy identifies sample profiles, listings and calibration evidence.
+- `/trials` filters the board by state, bracket and position. Migration `0004_district_trials_and_membership.sql` adds memberships, trials and applications and seeds five clearly marked listings dated 7–27 days after migration. Restricted coach/scout accounts begin pending. Publishing requires trusted operator verification of the account and email, plus verification of the same-workspace academy for scouts. Guest postings are visible only inside the originating workspace.
+- One-click applications use the current session's own eligible player profile. A unique trial/profile constraint and a transactional audit event keep retries idempotent. Withdrawal blocks later applications and removes existing applications for the withdrawn scope. List projections and audit events omit credentials, private profile data and request bodies.
+
+The Chromium run caught a first click being lost while the filtered board hydrated. Interactive buttons now wait for hydration, and the board reads saved applications from SQLite after reload.
+
+Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**, **33 SQLite integration tests**, **9 Chromium tests**, the standalone production build and `git diff --check`. `npm run db:generate` reported no schema drift and `npm audit` reported zero vulnerabilities. Chromium measured **242,880 bytes** on the initial landing load and checked the account and trial pages at 320 px.

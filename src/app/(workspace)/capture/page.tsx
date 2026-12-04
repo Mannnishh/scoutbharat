@@ -28,14 +28,14 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
         <p>Run a synthetic benchmark attempt, connected or offline.</p></header>
       {actor && passport && consent?.captureAllowed ? (
         <>
-          <Link href={`/passports/${passport.id}`}>Open synthetic passport</Link>
+          <Link href={`/passports/${passport.id}`}>Open sample passport</Link>
           <CaptureSimulator key={passport.id} csrfToken={actor.projection.csrfToken} scores={passport.scores}
             player={{ initials: passport.initials, bracket: passport.ageBand, position: passport.position,
               hub: hubLabel(passport.stateCode, passport.districtCode) }} context={{
             account: actor.projection.workspaceId, profileId: passport.id, consentVersion: consent.version, expiresAt: actor.projection.expiresAt,
           }} />
         </>
-      ) : <p>{consent ? "Capture consent was withdrawn." : "Open a guardian workspace to capture."} <Link href="/demo">Contest demo</Link></p>}
+      ) : <p>{consent ? "Capture consent was withdrawn." : "Open a guardian workspace to capture."} <Link href="/demo">Guest Pass</Link></p>}
     </div>
   );
 }

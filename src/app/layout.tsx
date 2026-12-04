@@ -9,7 +9,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "ScoutBharat", template: "%s | ScoutBharat" },
-  description: "A grassroots football passport for India. Explore the synthetic ScoutBharat contest demo.",
+  description: "A grassroots football passport, district trials board and scouting workspace for India.",
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -22,7 +22,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <header className="site-header">
           <div className="shell nav">
             <Link className="wordmark" href="/" aria-label="ScoutBharat home"><span aria-hidden="true" />ScoutBharat</Link>
-            <Link className="nav-link" href="/demo" prefetch={false}>Contest demo</Link>
+            <nav className="primary-nav" aria-label="Main navigation">
+              <Link className="nav-link" href="/trials" prefetch={false}>Trials</Link>
+              <Link className="nav-link" href="/join" prefetch={false}>Join</Link>
+              <Link className="nav-link" href="/demo" prefetch={false}>Guest Pass</Link>
+            </nav>
           </div>
           {session && <MatchdayNav session={session.projection} />}
         </header>

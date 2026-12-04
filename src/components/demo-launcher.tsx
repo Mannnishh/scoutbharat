@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import { personas, personaDetails, type DemoSession, type Persona } from "@/contracts/demo";
 import { setContext } from "@/features/offline";
+import { useHydrated } from "./use-hydrated";
 
-const subscribeToHydration = () => () => {};
+const guestNames = { guardian: "Guest Player", teacher: "Guest Coach", scout: "Guest Scout" } as const;
 
 function useDemoActions(initialSession: DemoSession | null) {
-  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const hydrated = useHydrated();
   const [session, setSession] = useState(initialSession);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -26,8 +28,8 @@ function useDemoActions(initialSession: DemoSession | null) {
     }
   }
 
-  async function launch() {
-    await send("/api/v1/demo/session", {});
+  async function launch(persona: Persona) {
+    await send("/api/v1/demo/session", { persona });
     await reloadWorkspace();
   }
 
@@ -77,14 +79,18 @@ export function MatchdayControls({ initialSession }: { initialSession: DemoSessi
   </details>;
 }
 
-export function DemoLauncher({ initialSession }: { initialSession: DemoSession | null }) {
+export function DemoLauncher({ initialSession, memberActive = false }: { initialSession: DemoSession | null; memberActive?: boolean }) {
   const { hydrated, session, busy, message, select, close, launch, run } = useDemoActions(initialSession);
   return (
-    <section className="launcher" aria-label="Demo workspace" aria-busy={busy}>
-      {!session ? (
-        <button type="button" className="button button-primary" disabled={!hydrated || busy} onClick={() => void run(launch)}>
-          {busy ? "Opening workspace…" : "Start demo workspace"}
-        </button>
+    <section className="launcher" aria-label="Guest workspace" aria-busy={busy}>
+      {memberActive ? (
+        <p><Link className="nav-link" href="/join">Manage your account</Link> before starting a guest workspace.</p>
+      ) : !session ? (
+        <div className="persona-list" role="group" aria-label="Guest passes">
+          {personas.map((persona) => <button type="button" key={persona}
+            className={`button ${persona === "guardian" ? "button-primary" : "button-persona"}`}
+            disabled={!hydrated || busy} onClick={() => void run(() => launch(persona))}>{guestNames[persona]}</button>)}
+        </div>
       ) : (
         <>
           <h2>Playing as {personaDetails[session.persona].label}</h2>
@@ -98,7 +104,7 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
               </button>
             ))}
           </div>
-          <button type="button" className="text-button" disabled={!hydrated || busy} onClick={() => void run(close)}>Sign out of demo</button>
+          <button type="button" className="text-button" disabled={!hydrated || busy} onClick={() => void run(close)}>End guest session</button>
         </>
       )}
       <p className="launcher-status" role="status">{message}</p>

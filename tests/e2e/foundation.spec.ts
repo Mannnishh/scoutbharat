@@ -20,7 +20,7 @@ test("landing links to the synthetic demo with secure headers and no model reque
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Explore the contest demo" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Explore with a Guest Pass" })).toBeFocused();
   expect(await page.locator("body").evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(360);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const landingBytes = (await Promise.all(transfers)).reduce((total, bytes) => total + bytes, 0);
@@ -37,8 +37,8 @@ test("landing links to the synthetic demo with secure headers and no model reque
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  await page.getByRole("link", { name: "Explore the contest demo" }).click();
-  await expect(page.getByRole("heading", { name: "Contest demo" })).toBeVisible();
+  await page.getByRole("link", { name: "Explore with a Guest Pass" }).click();
+  await expect(page.getByRole("heading", { name: "Guest Pass" })).toBeVisible();
   const demo = await page.request.get("/demo");
   const nonce = demo.headers()["content-security-policy"].match(/'nonce-([^']+)'/)?.[1];
   expect(nonce).toBeTruthy();
@@ -77,8 +77,8 @@ test("desktop scroll pins the stage and advances all three football beats", asyn
 
 test("the launcher starts, switches and signs out of a synthetic workspace", async ({ page }) => {
   await page.goto("/demo");
-  await expect(page.getByText("Synthetic profiles only.", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "Start demo workspace" }).click();
+  await expect(page.getByText("Guest workspaces use sample profiles.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Guest Player" }).click();
   await expect(page.getByRole("heading", { name: "Playing as Guardian" })).toBeVisible();
   await page.getByRole("link", { name: "ScoutBharat home" }).click();
   for (const width of [320, 360]) {
@@ -88,7 +88,7 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
       label.getBoundingClientRect().top - document.querySelector(".site-header")!.getBoundingClientRect().bottom)).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  await page.getByRole("link", { name: "Contest demo", exact: true }).click();
+  await page.getByRole("link", { name: "Guest Pass", exact: true }).click();
   const builder = page.getByRole("form", { name: "Synthetic player card builder" });
   await builder.getByLabel("Fictional initials").selectOption("T.R.");
   await builder.getByLabel("Age bracket").selectOption("U-19");
@@ -97,7 +97,7 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
   await expect(page.getByRole("heading", { name: "T.R. U-19 · GK" })).toBeVisible();
   await builder.getByRole("button", { name: "Save synthetic player" }).click();
   await builder.getByRole("link", { name: "Open new player passport" }).click();
-  await expect(page.getByRole("heading", { name: "Synthetic passport" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Player passport" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Matchday workspace" })).toBeVisible();
   await page.getByRole("link", { name: "Capture another drill" }).click();
   for (const width of [320, 360, 768]) {
@@ -126,6 +126,6 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
   expect(Object.keys((await session.json()).data).sort()).toEqual(["csrfToken", "expiresAt", "persona", "workspaceId"]);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();
-  await page.getByRole("button", { name: "Sign out of demo" }).click();
-  await expect(page.getByRole("button", { name: "Start demo workspace" })).toBeVisible();
+  await page.getByRole("button", { name: "End guest session" }).click();
+  await expect(page.getByRole("button", { name: "Guest Player" })).toBeVisible();
 });

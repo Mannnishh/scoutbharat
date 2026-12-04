@@ -111,9 +111,9 @@ export function StadiumShowcase() {
         <p className="hero-kicker"><span aria-hidden="true" />Grassroots football · India</p>
         <h1>Every ground<br />has talent.</h1>
         <p>From school grounds to district trials, give players a way to demonstrate their ability without a club connection.</p>
-        <Link href="/demo" prefetch={false} className="button button-primary">Explore the contest demo</Link>
+        <Link href="/demo" prefetch={false} className="button button-primary">Explore with a Guest Pass</Link>
         <h2>Measure the ball.<br />Calibrate any ground.</h2>
-        <p>A Size-5 ball gives the simulation a 22 cm reference for scale. The contest uses synthetic measurements exclusively.</p>
+        <p>A Size-5 ball gives the simulation a 22 cm scale reference. Try the drill studio with sample measurements.</p>
       </section>
       <section className="story-beat beat-verify">
         <p className="story-label">The verification sequence</p>
@@ -137,7 +137,7 @@ export function StadiumShowcase() {
           {districts.map((item, index) => <button key={item.city} type="button" aria-pressed={districtIndex === index}
             onClick={() => setDistrictIndex(index)}>{item.city}</button>)}
         </div>
-        <p className="district-caption" aria-live="polite">{district.city}, {district.state} · Synthetic profile</p>
+        <p className="district-caption" aria-live="polite">{district.city}, {district.state} · Sample Profile</p>
       </section>
     </div>
     <div className="story-stage" ref={stage} data-beat="calibrate">

@@ -34,7 +34,7 @@ export function PlayerCard({ initials, bracket, position, hub, scores = [], comp
     : scores.some((score) => score.tier === "offline_queued") ? "offline_queued" : scores[0]?.tier;
   return <article className={"player-depth" + (compact ? " player-compact" : "")} onPointerMove={tilt} onPointerLeave={resetTilt}>
     <div className="player-card">
-      <div className="card-mast"><p>ScoutBharat</p><span>Synthetic demo</span></div>
+      <div className="card-mast"><p>ScoutBharat</p><span>Sample Profile</span></div>
       <div className="card-field">
         <div className="card-rating" aria-label={overall === null ? "Overall percentile pending" : "Overall mean percentile " + overall}>
           <strong>{overall ?? "—"}</strong><span>OVR</span>

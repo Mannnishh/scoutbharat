@@ -3,7 +3,7 @@ import { expect, test } from "./observed-test";
 
 async function startCapture(page: Page) {
   await page.goto("/demo");
-  await page.getByRole("button", { name: "Start demo workspace" }).click();
+  await page.getByRole("button", { name: "Guest Player" }).click();
   await page.getByRole("link", { name: "Capture a drill" }).click();
   await expect(page.getByRole("heading", { name: "Capture a drill" })).toBeVisible();
   await expect(page.getByText("Offline capture ready on this device.")).toBeVisible();
@@ -109,7 +109,7 @@ test("connected synthetic capture yields a review-ready result and accessible ra
   await page.getByRole("button", { name: "Save synthetic attempt" }).click();
   await expect(page.getByText(/review_ready · Synthetic attempt saved/)).toBeVisible();
   await expectFits(page, 320);
-  await page.getByRole("link", { name: "Open synthetic passport" }).click();
+  await page.getByRole("link", { name: "Open sample passport" }).click();
   await expect(page.getByRole("img", { name: "Three-axis benchmark radar" })).toBeVisible();
   await expect(page.getByRole("row", { name: /20 m sprint P70 review_ready/ })).toBeVisible();
   await expectFits(page, 320);
@@ -130,7 +130,7 @@ test("connected synthetic capture yields a review-ready result and accessible ra
 test("offline reload preserves confidence on reconnect and pauses later sync after consent withdrawal", async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await startCapture(page);
-  const passport = await page.getByRole("link", { name: "Open synthetic passport" }).getAttribute("href");
+  const passport = await page.getByRole("link", { name: "Open sample passport" }).getAttribute("href");
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   const storage = await page.evaluate(async () => {
     const storeUrl = "/offline/store.js";

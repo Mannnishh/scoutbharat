@@ -4,11 +4,12 @@ import { DemoLauncher } from "@/components/demo-launcher";
 import { ProspectBuilder } from "@/components/prospect-builder";
 import { WorkflowButton } from "@/components/workflow-forms";
 import { resolveDemoSession, resolveWorkspaceIdentity } from "@/server/auth/demo-session";
+import { resolveMemberSession } from "@/server/auth/member-session";
 import { teacherEndorsementOptions } from "@/server/data/endorsements";
 import { listCustomProspects } from "@/server/data/prospects";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Contest demo", robots: { index: false } };
+export const metadata: Metadata = { title: "Guest Pass", robots: { index: false } };
 export const runtime = "nodejs";
 
 export default async function DemoPage() {
@@ -17,15 +18,17 @@ export default async function DemoPage() {
     ? await resolveDemoSession(requestHeaders).catch(() => null)
     : null;
   const actor = current ? await resolveWorkspaceIdentity(requestHeaders) : null;
+  const member = current ? null : await resolveMemberSession(requestHeaders);
   const custom = actor?.role === "player_guardian" ? await listCustomProspects(actor) : [];
   const assignments = actor?.role === "coach_teacher" ? await teacherEndorsementOptions(actor) : [];
   return (
     <div className="shell demo-layout">
       <div className="demo-copy">
-        <h1>Contest demo</h1>
-        <p>Step into a district football matchday. Each workspace expires after 24 hours and opens without collecting signup details.</p>
-        <p className="demo-notice">Synthetic profiles only. No camera, video upload, or personal information is needed.</p>
-        <DemoLauncher initialSession={current?.projection ?? null} />
+        <h1>Guest Pass</h1>
+        <p>Choose a role to open a private 24-hour football workspace.</p>
+        <p className="demo-notice">Guest workspaces use sample profiles. No email, camera or uploads required.</p>
+        <DemoLauncher initialSession={current?.projection ?? null} memberActive={!!member} />
+        {!current && !member && <p><Link className="nav-link" href="/join">Sign in or create an account</Link></p>}
       </div>
       <aside className="fixture dugout tactical-portal" aria-labelledby="fixture-title">
         <h2 id="fixture-title">Choose a matchday role</h2>

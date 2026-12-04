@@ -10,7 +10,7 @@ import { consumeLimit } from "@/server/data/rate-limit";
 export default async function AppealsPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
   const actor = await resolveWorkspaceIdentity(await headers());
   if (actor?.role !== "player_guardian") return <div className="shell workflow-layout">
-    <h1>Appeals</h1><p>Open a guardian persona in the <Link href="/demo">contest demo</Link>.</p></div>;
+    <h1>Appeals</h1><p>Open a guardian workspace with a <Link href="/demo">Guest Pass</Link>.</p></div>;
   await consumeLimit(`appeal:read:${actor.userId}`, 60, 60_000);
   const { cursor } = await searchParams;
   const [page, options] = await Promise.all([

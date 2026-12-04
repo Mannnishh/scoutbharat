@@ -25,7 +25,8 @@ function createAuth() {
         auth_rate_limits: schema.authRateLimits,
       },
     }),
-    emailAndPassword: { enabled: true, disableSignUp: true },
+    // Member signup provisions scoped application records atomically through the account route.
+    emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12, maxPasswordLength: 128 },
     trustedOrigins: [origin],
     advanced: {
       useSecureCookies: origin.startsWith("https:"),

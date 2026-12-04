@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import type { z, ZodError } from "zod";
 import { gestureCodes, type BenchmarkCommand, type consentCommand } from "@/contracts/benchmarks";
-import { auditLogs, captureChallenges, drillBenchmarks, guardianConsents, mutationReceipts, playerProfiles, workspaces } from "@/db/schema";
+import { auditLogs, captureChallenges, drillBenchmarks, guardianConsents, mutationReceipts, playerProfiles, trialApplications, workspaces } from "@/db/schema";
 import { drills } from "@/db/schema/constants";
 import { ageBand, percentile, protocolVersion, referenceVersion, type Drill } from "@/domain/benchmarks";
 import { evaluateTrust } from "@/domain/trust";
@@ -118,6 +118,7 @@ export async function changeConsent(actor: Actor, profileId: string, command: z.
     await tx.insert(guardianConsents).values({ ...consent, id: randomUUID(), version, grantedAt: now,
       revokedAt: null, captureAllowed, scoutShareAllowed });
     await tx.update(playerProfiles).set({ visibility, updatedAt: now }).where(eq(playerProfiles.id, profile.id));
+    if (command.action === "withdraw") await tx.delete(trialApplications).where(eq(trialApplications.profileId, profile.id));
     await tx.insert(auditLogs).values({ id: randomUUID(), workspaceId: actor.projection.workspaceId,
       actorUserId: actor.userId, eventCode: "player.consent_changed", targetKind: "profile",
       targetId: profile.id, outcomeCode: command.action, requestId, createdAt: now });

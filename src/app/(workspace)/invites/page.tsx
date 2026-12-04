@@ -13,7 +13,7 @@ export default async function InvitesPage({ searchParams }: { searchParams: Prom
   const actor = await resolveWorkspaceIdentity(await headers());
   const scout = actor?.role === "verified_scout";
   if (!actor || (!scout && actor.role !== "player_guardian")) return <div className="shell workflow-layout">
-    <h1>Trial invites</h1><p>Open a guardian or scout persona in the <Link href="/demo">contest demo</Link>.</p></div>;
+    <h1>Trial invites</h1><p>Open a guardian or scout workspace with a <Link href="/demo">Guest Pass</Link>.</p></div>;
   await consumeLimit(`trial:read:${actor.userId}`, 60, 60_000);
   const { cursor } = await searchParams;
   const page = await listInvites(actor, { cursor: typeof cursor === "string" && cursor.length <= 256 ? cursor : undefined }, randomUUID())

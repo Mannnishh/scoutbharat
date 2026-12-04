@@ -26,6 +26,8 @@ body {
 .wordmark { display: inline-flex; gap: .65rem; align-items: center; font-weight: 800; letter-spacing: -.035em; }
 .wordmark span { width: .8rem; height: .8rem; rotate: 45deg; border: 2px solid var(--color-floodlight); }
 .nav-link { color: var(--color-floodlight); display: inline-flex; align-items: center; min-height: 44px; }
+.site-header .nav { gap: 0 .85rem; }
+.primary-nav { display: flex; flex-wrap: wrap; gap: 0 clamp(.55rem, 2.4vw, 1.25rem); }
 :focus-visible { outline: 3px solid var(--color-dry-earth); outline-offset: 4px; }
 .skip-link { position: absolute; inset: .5rem auto auto .5rem; z-index: 2; padding: .6rem; background: var(--color-floodlight); color: var(--color-pitch); }
 .skip-link:not(:focus) { clip-path: inset(50%); }

@@ -33,7 +33,7 @@ export default async function PassportPage({ params }: { params: Promise<{ id: s
   const endorsementsPath = `/api/v1/players/${id}/endorsements`;
   return (
     <div className="shell capture-layout studio-layout">
-      <header className="workflow-heading"><p className="section-tag">Player passport</p><h1>Synthetic passport</h1>
+      <header className="workflow-heading"><p className="section-tag">Sample Profile</p><h1>Player passport</h1>
         <p>{passport.initials} · {passport.ageBand} · {passport.position}</p>
         <div className="workflow-links">
           {passport.consent?.captureAllowed && <Link href={`/capture?player=${passport.id}`}>Capture another drill</Link>}
