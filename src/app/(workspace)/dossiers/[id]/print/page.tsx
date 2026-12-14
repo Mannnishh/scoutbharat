@@ -28,7 +28,7 @@ export default async function DossierPrintPage({ params }: { params: Promise<{ i
     },
   });
   return <article className="shell dossier-sheet">
-    <header><p className="print-provenance">Synthetic demo</p><h1>Tactical scout dossier</h1>
+    <header><p className="print-provenance">Sample Profile</p><h1>Tactical scout dossier</h1>
       <p>{dossier.bracket} · {dossier.position}</p><PrintDossierButton /></header>
     <figure><BenchmarkRadar scores={passport.scores} /><figcaption>Figure 1. Synthetic benchmark percentiles. Missing or flagged axes are omitted.</figcaption></figure>
     <section><h2>Observations</h2><ul>{dossier.observations.map((item) => <li key={item.drill}>

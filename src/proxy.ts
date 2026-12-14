@@ -9,7 +9,7 @@ export function proxy(request: NextRequest) {
     "default-src 'self'",
     staticOffline ? "script-src 'self'" : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     staticOffline ? "style-src 'self'" : `style-src 'self' 'nonce-${nonce}'`, "img-src 'self'", "font-src 'self'",
-    "connect-src 'self'", "worker-src 'self'", "object-src 'none'",
+    "connect-src 'self'", "worker-src 'self'", "media-src 'none'", "object-src 'none'",
     "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'",
   ].join("; ");
   const forwarded = new Headers(request.headers);
@@ -20,7 +20,8 @@ export function proxy(request: NextRequest) {
   response.headers.set("Cache-Control", staticOffline ? "public, max-age=0, must-revalidate" : "private, no-store");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "no-referrer");
-  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  const camera = path === "/capture" ? "self" : "";
+  response.headers.set("Permissions-Policy", `camera=(${camera}), microphone=(), geolocation=()`);
   if (process.env.VERCEL === "1") response.headers.set("Strict-Transport-Security", "max-age=31536000");
   return response;
 }

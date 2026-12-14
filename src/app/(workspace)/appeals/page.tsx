@@ -10,7 +10,7 @@ import { consumeLimit } from "@/server/data/rate-limit";
 export default async function AppealsPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
   const actor = await resolveWorkspaceIdentity(await headers());
   if (actor?.role !== "player_guardian") return <div className="shell workflow-layout">
-    <h1>Appeals</h1><p>Open a guardian persona in the <Link href="/demo">contest demo</Link>.</p></div>;
+    <h1>Appeals</h1><p>Open a guardian workspace with a <Link href="/demo">Guest Pass</Link>.</p></div>;
   await consumeLimit(`appeal:read:${actor.userId}`, 60, 60_000);
   const { cursor } = await searchParams;
   const [page, options] = await Promise.all([
@@ -22,11 +22,11 @@ export default async function AppealsPage({ searchParams }: { searchParams: Prom
     appealOptions(actor),
   ]);
   return <div className="shell workflow-layout">
-    <header className="workflow-heading"><h1>Appeals</h1><p>Ask an independent reviewer to check disputed synthetic evidence.</p></header>
+    <header className="workflow-heading"><p className="section-tag">Evidence review</p><h1>Appeals</h1><p>Ask an independent reviewer to check disputed synthetic evidence.</p></header>
     <div className="radar-layout appeal-layout">
       <section aria-labelledby="eligible-evidence"><h2 id="eligible-evidence">Evidence eligible for appeal</h2>
         {options.benchmarks.length + options.attested.length === 0 && <p>There are no flagged results or disputed endorsements.</p>}
-        <ul className="workflow-list">{options.benchmarks.map((target) => <li key={target.id}>
+        <ul className="workflow-list match-timeline">{options.benchmarks.map((target) => <li key={target.id}>
           <h3>{target.initials} · {drillLabels[target.drill]}</h3>
           <WorkflowButton path="/api/v1/appeals" method="POST" csrfToken={actor.csrfToken}
             body={{ profileId: target.profileId, benchmarkId: target.id, reason: "capture_quality" }}
@@ -40,7 +40,7 @@ export default async function AppealsPage({ searchParams }: { searchParams: Prom
       </section>
       <section aria-labelledby="appeal-history"><h2 id="appeal-history">Appeal history</h2>
         {!page.data.length && <p>No appeals yet.</p>}
-        <ul className="workflow-list">{page.data.map((item) => <li key={item.id}>
+        <ul className="workflow-list match-timeline">{page.data.map((item) => <li key={item.id}>
           <div className="row-heading"><h3>{item.initials} · {item.reason.replaceAll("_"," ")}</h3>
             <span className="workflow-status">{item.status.replaceAll("_"," ")}</span></div>
           {item.resolution && <p>{item.resolution.replaceAll("_"," ")}</p>}

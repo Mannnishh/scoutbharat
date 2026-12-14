@@ -3,15 +3,17 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { venues } from "@/contracts/workflows";
+import { useHydrated } from "./use-hydrated";
 
 type Send = (body: object) => Promise<void>;
 
-function useMutation(path: string, method: "POST" | "PATCH", csrfToken: string, success: string) {
+export function useMutation(path: string, method: "POST" | "PATCH", csrfToken: string, success: string, overrides?: Record<number, string>) {
+  const hydrated = useHydrated();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const send: Send = async (body) => {
-    if (busy) return;
+    if (!hydrated || busy) return;
     setBusy(true);
     setMessage("");
     try {
@@ -20,14 +22,14 @@ function useMutation(path: string, method: "POST" | "PATCH", csrfToken: string, 
       }, body: JSON.stringify(body) });
       if (!response.ok) {
         const messages: Record<number, string> = {
-          401: "Your demo session ended. Reopen the contest demo.",
-          403: "This action is unavailable to your current persona.",
+          401: "Your session ended. Sign in again or open a Guest Pass.",
+          403: "Your current permissions do not allow this action.",
           404: "This record is no longer available.",
           409: "This action conflicts with the current state. Refresh to see the latest.",
           422: "Choose a future slot within 30 days.",
           429: "The action limit was reached. Try again later.",
         };
-        setMessage(messages[response.status] ?? "The action could not be saved. Try again shortly.");
+        setMessage(overrides?.[response.status] ?? messages[response.status] ?? "The action could not be saved. Try again shortly.");
         return;
       }
       setMessage(success);
@@ -38,7 +40,7 @@ function useMutation(path: string, method: "POST" | "PATCH", csrfToken: string, 
       setBusy(false);
     }
   };
-  return { send, busy, message };
+  return { send, busy: !hydrated || busy, message };
 }
 
 export function InviteForm({ profileId, csrfToken }: { profileId: string; csrfToken: string }) {

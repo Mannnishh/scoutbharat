@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { personas, personaDetails, type DemoSession, type Persona } from "@/contracts/demo";
 import { setContext } from "@/features/offline";
+import { useHydrated } from "./use-hydrated";
 
-const subscribeToHydration = () => () => {};
+const guestNames = { guardian: "Guest Player", teacher: "Guest Coach", scout: "Guest Scout" } as const;
 
-export function DemoLauncher({ initialSession }: { initialSession: DemoSession | null }) {
-  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+function useDemoActions(initialSession: DemoSession | null) {
+  const hydrated = useHydrated();
   const [session, setSession] = useState(initialSession);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -27,8 +28,8 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
     }
   }
 
-  async function launch() {
-    await send("/api/v1/demo/session", {});
+  async function launch(persona: Persona) {
+    await send("/api/v1/demo/session", { persona });
     await reloadWorkspace();
   }
 
@@ -60,12 +61,36 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
     }
   }
 
+  return { hydrated, session, busy, message, select, close, launch, run };
+}
+
+export function MatchdayControls({ initialSession }: { initialSession: DemoSession }) {
+  const { hydrated, session, busy, message, select, close, run } = useDemoActions(initialSession);
+  return <details className="matchday-switch">
+    <summary><strong>{personaDetails[initialSession.persona].label}</strong><span>Switch or sign out</span></summary>
+    <div>
+      {personas.filter((persona) => persona !== session?.persona).map((persona) => (
+        <button key={persona} type="button" className="text-button" disabled={!hydrated || busy}
+          onClick={() => void run(() => select(persona))}>Switch to {personaDetails[persona].label}</button>
+      ))}
+      <button type="button" className="text-button" disabled={!hydrated || busy} onClick={() => void run(close)}>End this session</button>
+      <p role="status">{message}</p>
+    </div>
+  </details>;
+}
+
+export function DemoLauncher({ initialSession, memberActive = false }: { initialSession: DemoSession | null; memberActive?: boolean }) {
+  const { hydrated, session, busy, message, select, close, launch, run } = useDemoActions(initialSession);
   return (
-    <section className="launcher" aria-label="Demo workspace" aria-busy={busy}>
-      {!session ? (
-        <button type="button" className="button button-primary" disabled={!hydrated || busy} onClick={() => void run(launch)}>
-          {busy ? "Opening workspace…" : "Start demo workspace"}
-        </button>
+    <section className="launcher" aria-label="Guest workspace" aria-busy={busy}>
+      {memberActive ? (
+        <p><Link className="nav-link" href="/join">Manage your account</Link> before starting a guest workspace.</p>
+      ) : !session ? (
+        <div className="persona-list" role="group" aria-label="Guest passes">
+          {personas.map((persona) => <button type="button" key={persona}
+            className={`button ${persona === "guardian" ? "button-primary" : "button-persona"}`}
+            disabled={!hydrated || busy} onClick={() => void run(() => launch(persona))}>{guestNames[persona]}</button>)}
+        </div>
       ) : (
         <>
           <h2>Playing as {personaDetails[session.persona].label}</h2>
@@ -79,15 +104,7 @@ export function DemoLauncher({ initialSession }: { initialSession: DemoSession |
               </button>
             ))}
           </div>
-          <button type="button" className="text-button" disabled={!hydrated || busy} onClick={() => void run(close)}>Sign out of demo</button>
-          {!busy && <>
-            {session.persona === "guardian" && <p><Link href="/capture" prefetch={false} className="nav-link">Capture a drill</Link></p>}
-            <nav className="workflow-links" aria-label="Workspace tools">
-              {session.persona === "scout" && <Link href="/scout" prefetch={false}>Scout Radar</Link>}
-              {session.persona !== "teacher" && <Link href="/invites" prefetch={false}>Trial invites</Link>}
-              {session.persona === "guardian" && <Link href="/appeals" prefetch={false}>Appeals</Link>}
-            </nav>
-          </>}
+          <button type="button" className="text-button" disabled={!hydrated || busy} onClick={() => void run(close)}>End guest session</button>
         </>
       )}
       <p className="launcher-status" role="status">{message}</p>

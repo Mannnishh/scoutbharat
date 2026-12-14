@@ -1,4 +1,4 @@
-const version = "scoutbharat-offline-v4";
+const version = "scoutbharat-offline-v5";
 const shell = "/offline/index.html";
 const assets = [shell, "/offline/offline.css", "/offline/page.js", "/offline/store.js", "/offline/fixtures.js", "/offline/dossier-engine.js"];
 

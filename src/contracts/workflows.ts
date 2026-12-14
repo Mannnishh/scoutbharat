@@ -1,14 +1,9 @@
 import { z } from "zod";
 import { bands, drills, positions, tiers } from "@/db/schema/constants";
+import { hubs } from "@/domain/hubs";
+export { hubs };
 
 export const venues = { district_ground: "District ground", school_pitch: "School pitch", training_turf: "Training turf" } as const;
-export const hubs = [
-  { state: "MN", name: "Manipur", district: "Imphal West" },
-  { state: "KL", name: "Kerala", district: "Kozhikode" },
-  { state: "GA", name: "Goa", district: "North Goa" },
-  { state: "WB", name: "West Bengal", district: "Kolkata" },
-  { state: "JH", name: "Jharkhand", district: "Ranchi" },
-] as const;
 export const endorsementCommand = z.discriminatedUnion("pathway", [
   z.strictObject({ pathway: z.literal("school"), benchmarkId: z.uuid(), gradeConsistency: z.enum(["match","mismatch","unavailable"]) }),
   z.strictObject({ pathway: z.literal("squad"), squadId: z.uuid(), benchmarkId: z.uuid().optional() }),
@@ -44,7 +39,7 @@ export const pageQuery = z.strictObject({ cursor: z.string().min(1).max(256).opt
 export const scoutQuery = pageQuery.extend({
   band: z.enum(bands).optional(), position: z.enum(positions).optional(),
   state: z.enum(["MN","KL","GA","WB","JH"]).optional(),
-  district: z.enum(["Imphal West","Kozhikode","North Goa","Kolkata","Ranchi"]).optional(),
+  district: z.enum(hubs.map((hub) => hub.district)).optional(),
   drill: z.enum(drills).optional(), tier: z.enum(tiers).optional(),
   percentile: z.string().regex(/^(?:0|[1-9][0-9]?|100)$/).transform(Number).optional(),
   lowerConfidence: z.enum(["yes","no"]).optional(),

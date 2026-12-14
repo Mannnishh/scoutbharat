@@ -29,6 +29,8 @@ export function BenchmarkRadar({ scores }: { scores: Score[] }) {
         <text x="105" y="25" textAnchor="middle">Acceleration</text>
         <text x="205" y="160" textAnchor="end">Direction</text>
         <text x="5" y="160">First touch</text>
+        {plot.every((value) => value !== null) && <polygon className="radar-fill"
+          points={plot.map((value) => value?.join(",")).join(" ")} />}
         {plot.map((value, index) => {
           const next = plot[(index + 1) % plot.length];
           return value ? <g key={drills[index]}>

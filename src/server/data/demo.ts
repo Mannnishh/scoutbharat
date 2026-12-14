@@ -30,7 +30,7 @@ async function signIn(workspaceId: string, persona: Persona, expiresAt: number) 
   return { response, sessionId: session.id, projection: sessionProjection(workspaceId, persona, expiresAt, session.id) };
 }
 
-export async function provisionDemo(requestId: string) {
+export async function provisionDemo(requestId: string, initialPersona: Persona = "guardian") {
   const db = getDb();
   const now = Date.now();
   const date = new Date(now);
@@ -81,7 +81,7 @@ export async function provisionDemo(requestId: string) {
       targetKind: "workspace", targetId: workspaceId, outcomeCode: "success", requestId, createdAt: now,
     });
   });
-  return signIn(workspaceId, "guardian", expiresAt);
+  return signIn(workspaceId, initialPersona, expiresAt);
 }
 
 export async function switchPersona(current: NonNullable<Awaited<ReturnType<typeof resolveDemoSession>>>, persona: Persona, requestId: string) {

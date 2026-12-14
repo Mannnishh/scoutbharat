@@ -29,6 +29,13 @@
       "when": 1796286988044,
       "tag": "0003_appeal_revoked_endorsements",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796376125388,
+      "tag": "0004_district_trials_and_membership",
+      "breakpoints": true
     }
   ]
 }

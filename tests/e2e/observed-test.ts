@@ -4,6 +4,11 @@ export const test = base.extend<{ watchNetwork: (context: BrowserContext) => voi
   watchNetwork: [async ({ baseURL, context }, use) => {
     const violations: string[] = [];
     const watch = (target: BrowserContext) => {
+      target.on("console", (message) => {
+        if (message.type() === "error" && /content security policy|trusted types policy/i.test(message.text())) {
+          violations.push(message.text());
+        }
+      });
       target.on("request", (request) => {
         const url = new URL(request.url());
         const type = request.headers()["content-type"] ?? "";
@@ -16,7 +21,7 @@ export const test = base.extend<{ watchNetwork: (context: BrowserContext) => voi
     };
     watch(context);
     await use(watch);
-    expect(violations, "unexpected origins, model requests or raw media traffic").toEqual([]);
+    expect(violations, "unexpected network traffic or CSP errors").toEqual([]);
   }, { auto: true }],
 });
 
