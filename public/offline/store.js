@@ -80,6 +80,16 @@ export function contextRevision() {
   return transact("readonly", async (tx) => (await read(tx.objectStore("context").get("revision"))) ?? 0);
 }
 
+/** @param {string} account @param {string} profileId @returns {Promise<(keyof typeof measurementBounds)[]>} */
+export function readQueuedDrills(account, profileId) {
+  return transact("readonly", async (tx) => {
+    /** @type {Entry[]} */
+    const entries = await read(tx.objectStore("outbox").getAll());
+    return [...new Set(entries.filter((entry) => entry.account === account && entry.profileId === profileId
+      && isOfflineCommand(entry.command)).map((entry) => entry.command.drill))];
+  });
+}
+
 /** @param {Context | null} context @param {number} [expectedRevision] */
 export function setContext(context, expectedRevision) {
   if (context) {

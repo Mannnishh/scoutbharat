@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { gestureLabels, type BenchmarkCommand, type GestureCode } from "@/contracts/benchmarks";
 import { drillLabels, protocolVersion, referenceHeading, type Drill } from "@/domain/benchmarks";
 import { ballScaleErrorBp, gravityFit } from "@/domain/trust";
-import { contextRevision, prepareOfflineShell, queueCapture, setContext, syncOutbox } from "@/features/offline";
+import { contextRevision, prepareOfflineShell, queueCapture, readQueuedDrills, setContext, syncOutbox } from "@/features/offline";
 import { fixtureQuality, localGestures, measurements } from "../../public/offline/fixtures.js";
 import { BenchmarkRadar } from "./benchmark-radar";
 import { PlayerCard, type CardScore } from "./player-card";
@@ -14,6 +14,11 @@ import { PhysicsPitch } from "./physics-pitch";
 type Context = Parameters<typeof queueCapture>[0];
 type Challenge = { id: string; nonce: string; gestures: GestureCode[]; expiresAt: string };
 type Prompt = { labels: string[]; challenge?: Challenge };
+
+async function queuedScores(account: string, profileId: string): Promise<CardScore[]> {
+  const drills = await readQueuedDrills(account, profileId);
+  return drills.map((drill) => ({ drill, percentile: null, tier: "offline_queued" }));
+}
 
 export function CaptureSimulator({ context, csrfToken, player, scores }: {
   context: Context; csrfToken: string; player: { initials: string; bracket: string; position: string; hub: string };
@@ -57,8 +62,10 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
         const result = await syncOutbox();
         if (!active) return;
         if (result.synced) {
+          const pending = await queuedScores(account, profileId);
+          if (!active) return;
           setMessage("Synced. Open the passport for the current result.");
-          setLatest([]);
+          setLatest(pending);
           router.refresh();
         }
         if (result.status === "session_expired") setMessage("Sync paused. Reopen your guardian session.");
@@ -102,7 +109,7 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
     try {
       const result = await syncOutbox({ resumeSession: true });
       if (result.synced) {
-        setLatest([]);
+        setLatest(await queuedScores(account, profileId));
         router.refresh();
       }
       switch (result.status) {

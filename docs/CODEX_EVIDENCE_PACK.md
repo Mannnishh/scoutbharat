@@ -187,3 +187,11 @@ Model recorded as **GPT-6.2 Sol (High)**. Used `ui-ux-pro-max`, `frontend-design
 - The strict CSP check caught the framework's inline styles on access-denied 404 screens. A shared stylesheet-based screen now preserves both the generic 404 response and the nonce policy.
 
 Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**, **33 SQLite integration tests**, **10 Chromium tests**, and the standalone production build. The npm audit reported zero vulnerabilities. Browser tests observed no CSP console violations, third-party requests or raw media traffic. The reduced-motion landing transferred **249,913 bytes (244.1 KiB)** against a 250 KiB budget. The WebGL landing with the original turf transferred **488,651 bytes (477.2 KiB)** against a 500 KiB budget. Layout checks covered 320, 360, 768 and desktop widths. Chromium used software WebGL and a fake camera device.
+### PR #7 · Partial offline sync review follow-up
+
+- The P2 review of `6878f88` found that both capture sync paths cleared every local score override after any successful upload, even when a later upload was deferred. The remaining drill could then show its stale server score. [Review finding](https://github.com/Mannnishh/scoutbharat/pull/7#discussion_r4798245712)
+- After a successful upload, both paths now rebuild `offline_queued` score indicators from the remaining IndexedDB entries for the current workspace and player before refreshing server scores.
+- The Chromium capture test queues sprint and agility, uploads the sprint, and returns a retryable 503 for agility. It reproduces the stale agility score on the reviewed code and checks that the pending agility row retains `offline_queued` after the sprint refresh.
+- The local Codex configuration identifies **GPT-6.2 Sol (High)**. **GPT-6.2 Sol (Medium)** was requested for this turn, and the effective per-turn effort could not be independently verified.
+
+Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**, **33 SQLite integration tests**, **10 Chromium tests**, and the standalone production build. The npm audit reported zero vulnerabilities.

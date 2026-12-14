@@ -177,6 +177,27 @@ test("local camera HUD releases its stream and guided capture yields an accessib
   await page.getByRole("button", { name: "Save synthetic attempt" }).click();
   await expect(page.getByRole("row", { name: /Illinois agility shuttle.*review_ready/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /20 m sprint.*flagged_retest/ })).toBeVisible();
+
+  await test.step("partial sync keeps the pending drill ahead of its old server score", async () => {
+    await page.route("**/benchmarks", (route) => {
+      if (route.request().method() === "POST" && route.request().postDataJSON().drill === "illinois") {
+        return route.fulfill({ status: 503, headers: { "retry-after": "120" } });
+      }
+      return route.continue();
+    });
+    await context.setOffline(true);
+    for (const drill of ["20 m sprint", "Illinois agility shuttle"]) {
+      await page.getByRole("radio", { name: drill }).check();
+      await page.getByRole("button", { name: "Show liveness gestures" }).click();
+      await page.getByRole("button", { name: "Save synthetic attempt" }).click();
+      await expect(page.getByRole("row", { name: new RegExp(drill + " — offline_queued") })).toBeVisible();
+    }
+    const retry = page.waitForResponse((response) => response.url().endsWith("/benchmarks") && response.status() === 503);
+    await context.setOffline(false);
+    await retry;
+    await expect(page.getByRole("row", { name: /20 m sprint P70 offline_queued/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Illinois agility shuttle — offline_queued/ })).toBeVisible();
+  });
 });
 
 test("offline reload preserves confidence on reconnect and pauses later sync after consent withdrawal", async ({ page, context, baseURL }) => {

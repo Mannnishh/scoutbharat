@@ -1,4 +1,4 @@
-export { contextRevision, queueCapture, readContext, setContext, syncOutbox } from "../../../public/offline/store.js";
+export { contextRevision, queueCapture, readContext, readQueuedDrills, setContext, syncOutbox } from "../../../public/offline/store.js";
 
 export function prepareOfflineShell() {
   if (!("serviceWorker" in navigator)) return Promise.reject(new Error("Offline mode is unavailable."));
