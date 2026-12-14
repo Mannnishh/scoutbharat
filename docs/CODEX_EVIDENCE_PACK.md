@@ -204,3 +204,11 @@ Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**
 - Model and effort verified from the Codex turn metadata as **GPT-6.2 Sol (Medium)**.
 
 Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**, **33 SQLite integration tests**, **10 Chromium tests**, and the standalone production build. The npm audit reported zero vulnerabilities. The new reopen regression and the existing partial-sync, profile-switch, and consent regressions passed.
+
+### PR #7 · Owner-approved Stage 6.5B landing budgets
+
+- Model recorded as **GPT-6.2 Sol (Light)**, verified from the turn metadata (`low` effort).
+- The P1 review of `80c9f88` identified a mismatch between the single 250 KiB limit in the repository rules and the automatic WebGL download. The owner approved a **250 KiB** limit for the core/reduced-motion shell and a **500 KiB** limit for the complete WebGL landing, including the shell, local Three.js and [turf texture](../public/textures/turf.jpg). Both paths require zero external CDNs and third-party requests. [P1 review finding](https://github.com/Mannnishh/scoutbharat/pull/7#discussion_r4913700283)
+- [AGENTS.md](../AGENTS.md) and the [Stage 6.5B addendum](STAGE_2_PLAN.md#stage-65b-addendum) now define the same budgets as the existing browser checks. The WebGL enhancement continues to load automatically.
+
+Verification passed link checks, `git diff --check`, lint, typecheck, all **10 Chromium tests**, and the standalone production build. Chromium measured **249,976 bytes (244.1 KiB)** for the reduced-motion shell and **488,711 bytes (477.3 KiB)** for the automatic WebGL path, including the turf. The browser suite observed no third-party requests.

@@ -9,7 +9,9 @@ Follow the approved scope in [Stage 2 Plan](docs/STAGE_2_PLAN.md). Keep Stage 3 
 - Read relevant installed instructions in `.agents/skills/`. Use `next-best-practices` for App Router, `security-best-practices` for security work, `better-auth-best-practices` for auth, `frontend-design` and `tailwind-design-system` for UI, `code-simplification` during behaviour-preserving cleanup, `vitest` for unit/integration and `playwright-best-practices` for browser tests. Consult references for the pinned versions.
 - Keep code direct, scoped and readable. Reuse existing logic when it preserves semantics. Avoid speculative abstractions and unrelated cleanup. Preserve existing caller behaviour, state transitions and retries when simplifying.
 
-For UI motion, consult `find-animation-opportunities` to identify useful interactions and `improve-animations` to audit existing motion. Use native CSS and inline SVG, honor reduced motion, and preserve the strict CSP and initial landing transfer budget of 250 KiB.
+For UI motion, consult `find-animation-opportunities` to identify useful interactions and `improve-animations` to audit existing motion. Use native CSS and inline SVG for core UI motion, honor reduced motion, and preserve the strict CSP.
+
+The project owner approved split landing transfer budgets for Stage 6.5B. The core/reduced-motion landing shell must stay at or below 250 KiB. The complete WebGL-enhanced landing at `/`, including the core shell, locally bundled Three.js and `public/textures/turf.jpg`, must stay at or below 500 KiB. The enhancement loads automatically on supported browsers when reduced motion is off. Both paths must use zero external CDNs and make zero third-party requests.
 
 Use `ui-ux-pro-max` as a design and accessibility reference. Keep generated preview assets and remote font imports out of the app. Apply existing self-hosted font, CSP, and transfer budget rules to any design suggestions.
 
