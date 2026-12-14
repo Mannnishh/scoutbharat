@@ -195,3 +195,12 @@ Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**
 - The local Codex configuration identifies **GPT-6.2 Sol (High)**. **GPT-6.2 Sol (Medium)** was requested for this turn, and the effective per-turn effort could not be independently verified.
 
 Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**, **33 SQLite integration tests**, **10 Chromium tests**, and the standalone production build. The npm audit reported zero vulnerabilities.
+
+### PR #7 · Restore queued scores on studio entry
+
+- The P2 review of `9eb8988` found that the capture studio started with an empty score override list and only read IndexedDB after an upload succeeded. Reopening during backoff displayed a stale `review_ready` score. [Review finding](https://github.com/Mannnishh/scoutbharat/pull/7#discussion_r4913481506)
+- Studio preparation now checks the current workspace and player's outbox before rendering server scores. Automatic and manual sync reconcile queued drill indicators even after zero uploads. Zero-upload sync preserves connected score overrides for drills without pending attempts. The existing retry schedule and post-upload server refresh still apply.
+- Extended the partial-sync regression to reload the studio while agility is waiting for retry. The new assertion failed on `9eb8988`. It checks that agility displays `offline_queued` after reopening and after manual sync, with zero benchmark upload requests during backoff.
+- Model and effort verified from the Codex turn metadata as **GPT-6.2 Sol (Medium)**.
+
+Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**, **33 SQLite integration tests**, **10 Chromium tests**, and the standalone production build. The npm audit reported zero vulnerabilities. The new reopen regression and the existing partial-sync, profile-switch, and consent regressions passed.

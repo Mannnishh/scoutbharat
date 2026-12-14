@@ -20,6 +20,13 @@ async function queuedScores(account: string, profileId: string): Promise<CardSco
   return drills.map((drill) => ({ drill, percentile: null, tier: "offline_queued" }));
 }
 
+function restoreQueuedScores(entries: CardScore[], pending: CardScore[]) {
+  return [
+    ...entries.filter((score) => score.tier !== "offline_queued" && !pending.some((entry) => entry.drill === score.drill)),
+    ...pending,
+  ];
+}
+
 export function CaptureSimulator({ context, csrfToken, player, scores }: {
   context: Context; csrfToken: string; player: { initials: string; bracket: string; position: string; hub: string };
   scores: CardScore[];
@@ -33,7 +40,10 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [latest, setLatest] = useState<CardScore[]>([]);
-  const displayScores = [...scores.filter((score) => !latest.some((entry) => entry.drill === score.drill)), ...latest];
+  const [queueChecked, setQueueChecked] = useState(false);
+  const displayScores = queueChecked
+    ? [...scores.filter((score) => !latest.some((entry) => entry.drill === score.drill)), ...latest]
+    : latest;
   function rememberScore(score: CardScore) {
     setLatest((entries) => [...entries.filter((entry) => entry.drill !== score.drill), score]);
   }
@@ -49,10 +59,16 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
         const { data } = await response.json();
         if (!active || data?.workspaceId !== account || data?.persona !== "guardian" || data.csrfToken !== csrfToken) return;
         if (!await setContext({ account, profileId, consentVersion, expiresAt }, revision)) return;
+        const pending = await queuedScores(account, profileId);
+        if (!active) return;
+        setLatest((entries) => restoreQueuedScores(entries, pending));
+        setQueueChecked(true);
         await prepareOfflineShell();
         if (active) setOfflineReady(true);
       } catch {
         // Connected capture can continue without local storage.
+      } finally {
+        if (active) setQueueChecked(true);
       }
     }
     async function sync() {
@@ -61,11 +77,11 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
       try {
         const result = await syncOutbox();
         if (!active) return;
+        const pending = await queuedScores(account, profileId);
+        if (!active) return;
+        setLatest((entries) => result.synced ? pending : restoreQueuedScores(entries, pending));
         if (result.synced) {
-          const pending = await queuedScores(account, profileId);
-          if (!active) return;
           setMessage("Synced. Open the passport for the current result.");
-          setLatest(pending);
           router.refresh();
         }
         if (result.status === "session_expired") setMessage("Sync paused. Reopen your guardian session.");
@@ -108,8 +124,9 @@ export function CaptureSimulator({ context, csrfToken, player, scores }: {
     syncLock.current = true;
     try {
       const result = await syncOutbox({ resumeSession: true });
+      const pending = await queuedScores(account, profileId);
+      setLatest((entries) => result.synced ? pending : restoreQueuedScores(entries, pending));
       if (result.synced) {
-        setLatest(await queuedScores(account, profileId));
         router.refresh();
       }
       switch (result.status) {

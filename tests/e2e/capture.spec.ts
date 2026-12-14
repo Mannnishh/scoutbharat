@@ -198,6 +198,21 @@ test("local camera HUD releases its stream and guided capture yields an accessib
     await expect(page.getByRole("row", { name: /20 m sprint P70 offline_queued/ })).toBeVisible();
     await expect(page.getByRole("row", { name: /Illinois agility shuttle — offline_queued/ })).toBeVisible();
   });
+
+  await test.step("reopening restores a queued score while retry is still deferred", async () => {
+    const requests: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/benchmarks")) requests.push(request.url());
+    });
+    await page.reload();
+    await expect(page.getByText("Offline capture ready on this device.")).toBeVisible();
+    const agility = page.getByRole("row", { name: /Illinois agility shuttle — offline_queued/ });
+    await expect(agility).toBeVisible();
+    await page.getByRole("button", { name: "Sync now" }).click();
+    await expect(page.getByText("No attempts are due to sync.")).toBeVisible();
+    await expect(agility).toBeVisible();
+    expect(requests).toEqual([]);
+  });
 });
 
 test("offline reload preserves confidence on reconnect and pauses later sync after consent withdrawal", async ({ page, context, baseURL }) => {
