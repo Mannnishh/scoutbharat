@@ -4,7 +4,7 @@ ScoutBharat gives district and rural football players a portable benchmark passp
 
 **Strictly Synthetic Contest Demo / ₹0 Operation.** The hosted site uses fictional profiles, synthetic benchmark attempts and a deterministic dossier engine. Local operation needs no paid services. Hosted operation depends on free-tier eligibility and quotas. [Live ScoutBharat](https://scoutbharat.vercel.app/) · [Hosted verification](docs/STAGE_7_SHIP.md) · [Deployment runbook](docs/STAGE_6_DOCUMENT.md)
 
-The landing page automatically enhances its static stadium with locally bundled Three.js and a same-origin turf texture. Reduced motion and unavailable WebGL use the fallback. The budgets are 250 KiB for the core landing and 500 KiB with WebGL, with no third-party fonts or CDNs.
+The landing page automatically enhances its static stadium poster with locally bundled Three.js and the supplied Blender stadium GLB. Reduced motion and unavailable WebGL use the poster. The budgets are 250 KiB for the core landing and 3 MiB for the complete WebGL path, with no third-party fonts or CDNs.
 
 ![ScoutBharat architecture and synthetic capture-to-dossier flow](docs/architecture.svg)
 

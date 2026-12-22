@@ -1,6 +1,5 @@
 "use client";
 
-import type { PointerEvent } from "react";
 import type { Drill } from "@/domain/benchmarks";
 import type { TrustTier } from "@/domain/trust";
 
@@ -12,19 +11,6 @@ export function TrustShield({ tier }: { tier: TrustTier }) {
   return <span className="trust-shield" data-tier={tier}>{confidence[tier]}</span>;
 }
 
-function tilt(event: PointerEvent<HTMLElement>) {
-  if (event.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const card = event.currentTarget;
-  const bounds = card.getBoundingClientRect();
-  card.style.setProperty("--tilt-x", ((.5 - (event.clientY - bounds.top) / bounds.height) * 12) + "deg");
-  card.style.setProperty("--tilt-y", (((event.clientX - bounds.left) / bounds.width - .5) * 14) + "deg");
-}
-
-function resetTilt(event: PointerEvent<HTMLElement>) {
-  event.currentTarget.style.removeProperty("--tilt-x");
-  event.currentTarget.style.removeProperty("--tilt-y");
-}
-
 export function PlayerCard({ initials, bracket, position, hub, scores = [], compact = false }: {
   initials: string; bracket: string; position: string; hub: string; scores?: CardScore[]; compact?: boolean;
 }) {
@@ -32,7 +18,7 @@ export function PlayerCard({ initials, bracket, position, hub, scores = [], comp
   const overall = measured.length ? Math.round(measured.reduce((total, score) => total + (score.percentile ?? 0), 0) / measured.length) : null;
   const tier = scores.some((score) => score.tier === "flagged_retest") ? "flagged_retest"
     : scores.some((score) => score.tier === "offline_queued") ? "offline_queued" : scores[0]?.tier;
-  return <article className={"player-depth" + (compact ? " player-compact" : "")} onPointerMove={tilt} onPointerLeave={resetTilt}>
+  return <article className={"player-depth" + (compact ? " player-compact" : "")}>
     <div className="player-card">
       <div className="card-mast"><p>ScoutBharat</p><span>Sample Profile</span></div>
       <div className="card-field">

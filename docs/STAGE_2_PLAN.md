@@ -178,6 +178,10 @@ Print        Dossier heading > radar + metric table > trial checks > limitations
 
 The project owner approved separate transfer budgets for the two landing paths. The core/reduced-motion landing shell stays at or below **250 KiB** (measured at 244.1 KiB). The complete enhanced landing at `/`, including the shell, locally bundled Three.js and `public/textures/turf.jpg`, stays at or below **500 KiB**. WebGL loads automatically on supported browsers when reduced motion is off. Both paths use zero external CDNs and make zero third-party requests. This addendum supersedes the single landing budget above for the WebGL path.
 
+### Real stadium GLB addendum
+
+The owner approved replacing the procedural landing stadium with the supplied Blender GLB. This supersedes the Stage 6.5B enhanced-path budget. The core/reduced-motion landing remains at or below **250 KiB**, including the local static stadium poster. Chromium measured **253,282 bytes (247.3 KiB)** for the shell and **1,811,603 bytes (1.73 MiB)** for the complete automatic WebGL path on the local production build. The enhanced transfer ceiling is **3 MiB**, including the original 2,471,232-byte GLB, to allow for transports that do not compress the model. The model loads after the static hero and uses only bundled Three.js, embedded images and same-origin assets. CSP, zero third-party requests, and the capture-only camera policy remain required.
+
 ## 7. Branch and PR roadmap for Stages 3–8
 
 Each PR targets `main` and starts after its listed dependency merges unless formally stacked. Request `@codex review` after making the PR ready and repeat on materially changed diffs. Resolve actionable findings, require passing CI and human sign-off, and record review evidence before merging. GitHub remote, repository integration and review entitlement must be verified when opening the first PR. Keep GitHub review separate from deployed product runtime. [Codex GitHub review guidance](https://developers.openai.com/blog/custom-code-review-rules-for-codex)

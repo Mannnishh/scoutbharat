@@ -11,6 +11,7 @@ test("filters Radar, denies foreign access, prints A4, and completes the visible
   await page.getByRole("button", { name: "Guest Scout" }).click();
   expect((await workspace).status()).toBe(201);
   await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();
+  await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("link", { name: "Scout Radar" }).click();
   await expect(page.getByRole("heading", { name: "Scout Radar" })).toBeVisible();
   await page.getByRole("combobox", { name: "State", exact: true }).selectOption("MN");
@@ -71,6 +72,8 @@ test("filters Radar, denies foreign access, prints A4, and completes the visible
   await page.goto("/demo");
   await page.getByRole("button", { name: "Guardian", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Playing as Guardian" })).toBeVisible();
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator(".matchday-switch summary").click();
   await page.getByRole("link", { name: "Trial invites" }).click();
   await expect(page.getByRole("button", { name: "Withdraw invite" })).toHaveCount(0);
   await page.getByRole("button", { name: "Accept invite" }).click();

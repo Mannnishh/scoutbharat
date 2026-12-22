@@ -2,8 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
-import { canvasSurface, drawFootball } from "./football-canvas";
-import { NightStadium } from "./night-stadium";
 import { PlayerCard } from "./player-card";
 import { useHydrated } from "./use-hydrated";
 
@@ -21,29 +19,6 @@ const districts = [
   { city: "Gumla", state: "Jharkhand", initials: "J.B.", bracket: "U-13", position: "DEF", label: "defender", scores: [75, 81, 69] },
 ] as const;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
-
-function FallbackStadium() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    function paint() {
-      if (!element) return;
-      const surface = canvasSurface(element);
-      if (!surface) return;
-      const { context, width, height } = surface;
-      drawFootball(context, width * .5, height * .5, Math.min(width, height) * .35, .81);
-    }
-    const observer = new ResizeObserver(paint);
-    observer.observe(element);
-    paint();
-    return () => observer.disconnect();
-  }, []);
-  return <div className="stadium-still">
-    <NightStadium />
-    <canvas className="stadium-fallback-ball" ref={canvas} />
-  </div>;
-}
 
 function PassportRating({ district }: { district: (typeof districts)[number] }) {
   const gradient = useId();
@@ -145,7 +120,6 @@ export function StadiumShowcase() {
       towns.dataset.town = String(Math.min(3, Math.floor(townProgress * 4)));
       const position = clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
       progress.style.setProperty("--page-progress", String(position));
-      root.style.setProperty("--beam-shift", `${reduce.matches ? 0 : -position * 118}px`);
       root.dataset.moved = String(scrollY > 80);
     }
     function schedule() {
@@ -189,10 +163,9 @@ export function StadiumShowcase() {
   <div id="prog" ref={indicator} aria-hidden="true" />
   <div className="stadium-story" ref={story} data-chapter="home" data-moved="false">
     <div className="stadium-backdrop" data-renderer={renderer} aria-hidden="true">
-      <FallbackStadium />
+      <div className="stadium-still" />
       {enhance && <WebGLStadium chapter={chapter} onMode={setRenderer} />}
-      <div className="beam a" /><div className="beam b" />
-      <div className="vig" /><div className="grain" />
+      <div className="vig" />
     </div>
     <div className="cue" aria-hidden="true" />
 
@@ -205,9 +178,9 @@ export function StadiumShowcase() {
       </h1>
       <p className="stadium-lede">A football passport for players on every pitch, from school grounds to district trials.</p>
       <div className="stadium-cta">
-        <a className="button button-primary" href="/join">Join free</a>
-        <a className="button button-persona" href="/demo">Guest Pass</a>
-        <a className="stadium-text-link" href="/trials">Find a trial</a>
+        <a className="button button-primary" href="/demo">Explore Guest Pass</a>
+        <a className="button button-persona" href="/join">Join free</a>
+        <a className="stadium-text-link" href="/trials">Browse Open Trials</a>
       </div>
     </section>
 
@@ -227,7 +200,7 @@ export function StadiumShowcase() {
         <ul className="stadium-town-track">{districts.map(({ city }) => <li key={city}>{city}</li>)}</ul>
         <div className="stadium-town-copy">
           <p className="stadium-lede">Explore district trial listings by state, age bracket and position.</p>
-          <a className="button button-primary" href="/trials">Browse open trials</a>
+          <a className="button button-primary" href="/trials">Browse Open Trials</a>
         </div>
       </div>
     </section>

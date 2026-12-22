@@ -21,15 +21,20 @@ test("the lean landing keeps its navigation and passport accessible with reduced
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.locator("#home").getByRole("link", { name: "Join free" })).toBeFocused();
+  await expect(page.locator("#home").getByRole("link", { name: "Explore Guest Pass" })).toBeFocused();
 
   const menu = page.getByRole("button", { name: "Menu" });
   const primary = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(menu).toHaveAttribute("aria-expanded", "true");
-  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(primary).toBeHidden();
   await menu.click();
   await expect(primary.getByRole("link", { name: "Open Trials" })).toBeVisible();
+  for (const selector of [".stadium-cta .button", ".site-header .nav-entry", ".site-header .nav-link"]) {
+    const link = page.locator(selector).first();
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+    await link.hover();
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+  }
   await expect(page.locator(".stadium-backdrop")).toHaveAttribute("data-renderer", "fallback");
   await expect(page.locator(".stadium-towns")).toHaveCSS("position", "static");
   await expect(page.locator(".stadium-line span").first()).toHaveCSS("animation-name", "none");
@@ -37,7 +42,9 @@ test("the lean landing keeps its navigation and passport accessible with reduced
   const landingBytes = (await Promise.all(transfers)).reduce((total, bytes) => total + bytes, 0);
   console.log(`Landing transfer with reduced motion: ${landingBytes} bytes`);
   expect(requested.filter((url) => url.endsWith(".woff2"))).toHaveLength(2);
-  expect(requested).toContain("/images/grain.svg");
+  expect(requested).toContain("/images/stadium-poster.webp");
+  expect(requested).not.toContain("/models/stadium.glb");
+  await expect(page.locator(".stadium-webgl-canvas")).toHaveCount(0);
   expect(requested).not.toContain("/textures/turf.jpg");
   expect(landingBytes).toBeLessThanOrEqual(250 * 1024);
 
@@ -49,7 +56,7 @@ test("the lean landing keeps its navigation and passport accessible with reduced
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  await page.locator("#home").getByRole("link", { name: "Guest Pass", exact: true }).click();
+  await page.locator("#home").getByRole("link", { name: "Explore Guest Pass", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Guest Pass" })).toBeVisible();
   const demo = await page.request.get("/demo");
   const nonce = demo.headers()["content-security-policy"].match(/'nonce-([^']+)'/)?.[1];
@@ -112,6 +119,7 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
       label.getBoundingClientRect().top - document.querySelector(".site-header")!.getBoundingClientRect().bottom)).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+  await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("navigation", { name: "Account access" }).getByRole("link", { name: "Guest Pass", exact: true }).click();
   const builder = page.getByRole("form", { name: "Synthetic player card builder" });
   await builder.getByLabel("Fictional initials").selectOption("T.R.");
@@ -123,7 +131,12 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
   await builder.getByRole("link", { name: "Open new player passport" }).click();
   await expect(page.getByRole("heading", { name: "Player passport" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Print Tactical Dossier" })).toHaveCSS("text-decoration-line", "none");
+  await page.getByRole("link", { name: "Print Tactical Dossier" }).hover();
+  await expect(page.getByRole("link", { name: "Print Tactical Dossier" })).toHaveCSS("text-decoration-line", "none");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator(".matchday-switch summary").click();
   await expect(page.getByRole("navigation", { name: "Matchday workspace" })).toBeVisible();
+  await page.locator(".matchday-switch summary").click();
   await page.getByRole("link", { name: "Capture another drill" }).click();
   for (const width of [320, 360, 768]) {
     await page.setViewportSize({ width, height: 900 });
@@ -132,7 +145,8 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
   await page.getByRole("radio", { name: "Illinois agility shuttle" }).check();
   await expect(page.getByRole("heading", { name: "Pitch telemetry" })).toBeVisible();
   await expect(page.getByText("22 cm", { exact: true })).toBeVisible();
-  await page.getByText("Switch or sign out", { exact: true }).click();
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator(".matchday-switch summary").click();
   await page.getByRole("button", { name: "Switch to PT teacher" }).click();
   await expect(page.getByRole("heading", { name: "Playing as PT teacher" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Teacher endorsement desk" })).toBeVisible();

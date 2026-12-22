@@ -28,9 +28,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <header className="site-header">
           <div className="shell nav">
             <a className="wordmark" href="/" aria-label="ScoutBharat home"><span aria-hidden="true" />ScoutBharat</a>
-            <SiteNavigation accountLabel={member ? accountRole : "Sign In / Join Free"} />
+            <SiteNavigation accountLabel={member ? accountRole : "Sign In / Join Free"}
+              workspace={session ? <MatchdayNav session={session.projection} /> : undefined} />
           </div>
-          {session && <MatchdayNav session={session.projection} />}
         </header>
         <HeaderClearance />
         <main id="main" tabIndex={-1}>{children}</main>

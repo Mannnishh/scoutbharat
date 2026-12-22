@@ -6,6 +6,10 @@ test.use({ launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-
 async function startCapture(page: Page) {
   await page.goto("/demo");
   await page.getByRole("button", { name: "Guest Player" }).click();
+  await expect(page.getByRole("heading", { name: "Playing as Guardian" })).toBeVisible();
+  const menu = page.getByRole("button", { name: "Menu" });
+  if (await menu.isVisible()) await menu.click();
+  await page.locator(".matchday-switch summary").click();
   await page.getByRole("link", { name: "Capture a drill" }).click();
   await expect(page.getByRole("heading", { name: "Capture a drill" })).toBeVisible();
   await expect(page.getByText("Offline capture ready on this device.")).toBeVisible();

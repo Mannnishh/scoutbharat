@@ -14,7 +14,8 @@ export const test = base.extend<{ watchNetwork: (context: BrowserContext) => voi
         const type = request.headers()["content-type"] ?? "";
         if (url.origin !== baseURL || request.resourceType() === "media"
           || /^(video|audio|image)\/|^multipart\/form-data|^application\/octet-stream/i.test(type)
-          || /mediapipe|\/models\/|\.(mp4|webm|wasm)$/i.test(url.pathname)) {
+          || (/\/models\//i.test(url.pathname) && !(url.pathname === "/models/stadium.glb" && request.method() === "GET"))
+          || /mediapipe|\.(mp4|webm|wasm)$/i.test(url.pathname)) {
           violations.push(`${request.method()} ${url.origin}${url.pathname} (${type || request.resourceType()})`);
         }
       });

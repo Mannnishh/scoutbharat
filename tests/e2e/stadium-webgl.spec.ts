@@ -8,20 +8,37 @@ test("the locally bundled stadium renders WebGL and stays within the enhanced tr
   const transfers: Promise<number>[] = [];
   page.on("requestfinished", (request) => transfers.push(request.sizes()
     .then(({ responseBodySize, responseHeadersSize }) => responseBodySize + responseHeadersSize)));
-  const grass = page.waitForResponse((response) => new URL(response.url()).pathname === "/textures/turf.jpg");
+  const asset = page.waitForResponse((response) => new URL(response.url()).pathname === "/models/stadium.glb");
   await page.goto("/");
-  const turf = await grass;
-  expect(turf.status()).toBe(200);
-  expect(turf.headers()["content-type"]).toContain("image/jpeg");
-  await turf.finished();
+  const model = await asset;
+  expect(model.status()).toBe(200);
+  expect(model.headers()["cache-control"]).toContain("max-age=86400");
+  await model.finished();
+  expect((await model.body()).byteLength).toBe(2471232);
   const backdrop = page.locator(".stadium-backdrop");
   await expect(backdrop).toHaveAttribute("data-renderer", "webgl", { timeout: 20000 });
   await expect(page.locator(".stadium-webgl-canvas")).toBeInViewport();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const bytes = (await Promise.all(transfers)).reduce((total, transfer) => total + transfer, 0);
-  console.log(`Landing transfer with WebGL and prototype turf: ${bytes} bytes`);
-  expect(bytes).toBeLessThanOrEqual(500 * 1024);
+  console.log(`Landing transfer with WebGL and stadium GLB: ${bytes} bytes`);
+  expect(bytes).toBeLessThanOrEqual(3 * 1024 * 1024);
+  for (const width of [320, 360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(backdrop).toHaveAttribute("data-renderer", "webgl");
+  }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator(".stadium-webgl-canvas")).toHaveCount(0);
   await expect(backdrop).toHaveAttribute("data-renderer", "fallback");
+});
+
+test("a failed GLB download leaves the static stadium poster and entry actions usable", async ({ page }) => {
+  await page.route("**/models/stadium.glb", (route) => route.fulfill({ status: 503, body: "" }));
+  const model = page.waitForResponse((response) => new URL(response.url()).pathname === "/models/stadium.glb");
+  await page.goto("/");
+  expect((await model).status()).toBe(503);
+  await expect(page.locator(".stadium-still")).toBeVisible();
+  await expect(page.locator(".stadium-backdrop")).toHaveAttribute("data-renderer", "fallback");
+  await page.getByRole("link", { name: "Explore Guest Pass" }).click();
+  await expect(page.getByRole("heading", { name: "Guest Pass" })).toBeVisible();
 });
