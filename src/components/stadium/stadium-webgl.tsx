@@ -4,21 +4,25 @@ import { useEffect, useRef, type RefObject } from "react";
 import {
   ACESFilmicToneMapping, AnimationMixer, Box3, Color, DirectionalLight, Group,
   HemisphereLight, MathUtils, Mesh, PCFShadowMap, PerspectiveCamera, PMREMGenerator,
-  Scene, Texture, Vector3, WebGLRenderer, type Material,
+  Scene, SpotLight, Texture, Vector3, WebGLRenderer, type Material,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const shots = [
-  [1.04, .72, 17.5], [2.55, .48, 12], [3.85, .85, 16],
-  [5.15, .56, 13.5], [6.95, .96, 17],
-] as const;
+  { eye: [2.4, .58, 1.2], target: [-3.4, .49, .45] },
+  { eye: [1.05, .28, .6], target: [-3.3, .55, -2.6] },
+  { eye: [2.5, .62, 2.1], target: [-2, .66, -1.9] },
+  { eye: [2.7, .75, 2.3], target: [-1.6, .7, -2.1] },
+  { eye: [3.7, .9, 2.1], target: [-1.4, .65, -1.9] },
+].map(({ eye, target }) => ({ eye: new Vector3(...eye), target: new Vector3(...target) }));
 type Props = { chapter: RefObject<number>; onMode: (mode: "webgl" | "fallback") => void };
 
 function disposeModel(root: Group, bitmaps: Set<ImageBitmap>) {
   const materials = new Set<Material>();
   const textures = new Set<Texture>();
   root.traverse((object) => {
+    if (object instanceof SpotLight) object.dispose();
     if (!(object instanceof Mesh)) return;
     object.geometry.dispose();
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
@@ -43,17 +47,17 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
 
     const abort = new AbortController();
     const scene = new Scene();
-    const camera = new PerspectiveCamera(42, 1, .1, 80);
+    const camera = new PerspectiveCamera(38, 1, .025, 25);
     const bitmaps = new Set<ImageBitmap>();
-    const key = new DirectionalLight(0xffe3cf, 2.8);
+    const key = new DirectionalLight(0xffe3cf, 1.65);
     key.position.set(-6, 12, 7);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.bias = -.0005;
-    Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: .5, far: 30 });
+    Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: .5, far: 30 });
     key.shadow.camera.updateProjectionMatrix();
-    scene.add(key, new HemisphereLight(0xdceaff, 0x243229, 1.5));
-    scene.background = new Color(0x101a24);
+    scene.add(key, new HemisphereLight(0xdceaff, 0x243229, .64));
+    scene.background = new Color(0x273341);
 
     let renderer: WebGLRenderer | undefined;
     let environment: ReturnType<PMREMGenerator["fromScene"]> | undefined;
@@ -65,13 +69,16 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
     let visible = true;
     let painted = false;
     let shaderFailed = false;
-    let azimuth = shots[0][0] as number;
-    let elevation = shots[0][1] as number;
-    let distance = shots[0][2] as number;
     let pointerX = 0;
     let pointerY = 0;
     let aspect = 1;
-    const look = new Vector3();
+    const desiredEye = new Vector3();
+    const desiredTarget = new Vector3();
+    const view = new Vector3();
+    const right = new Vector3();
+    const up = new Vector3(0, 1, 0);
+    const look = shots[0].target.clone();
+    camera.position.copy(shots[0].eye);
 
     function release() {
       if (closed) return;
@@ -110,26 +117,36 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
     function render(now: number) {
       frame = 0;
       if (!renderer || !model || closed || !visible || document.hidden) return;
-      if (last && now - last < 1000 / 30) { frame = requestAnimationFrame(render); return; }
-      const dt = last ? Math.min(.065, (now - last) / 1000) : 1 / 30;
+      const dt = last ? Math.min(.065, (now - last) / 1000) : 1 / 60;
       last = now;
       const position = MathUtils.clamp(chapter.current, 0, 4);
       const index = Math.min(Math.floor(position), 3);
-      const blend = MathUtils.smoothstep(position - index, .15, 1);
+      const blend = MathUtils.smoothstep(position - index, .5, 1);
       const a = shots[index], b = shots[index + 1];
-      azimuth = MathUtils.damp(azimuth, MathUtils.lerp(a[0], b[0], blend) + pointerX * .18, 4, dt);
-      elevation = MathUtils.damp(elevation, MathUtils.lerp(a[1], b[1], blend) + pointerY * .15, 4, dt);
-      distance = MathUtils.damp(distance, MathUtils.lerp(a[2], b[2], blend), 4, dt);
-      const radius = distance * (aspect < 1 ? Math.min(2.1, 1 / aspect) : 1);
-      camera.position.set(Math.sin(azimuth) * Math.cos(elevation) * radius,
-        Math.sin(elevation) * radius, Math.cos(azimuth) * Math.cos(elevation) * radius);
-      // Shift the stadium away from the editorial copy on wide screens.
-      const offset = aspect > 1.2 ? (position < 1 ? -2.4 : position < 2 ? 1.5 : 0) : 0;
-      const lateral = MathUtils.damp(look.x * Math.cos(azimuth) - look.z * Math.sin(azimuth), offset, 4, dt);
-      // On portrait screens, keep the opening stadium above the headline.
-      const portraitLift = aspect < 1 ? radius * .15 * (1 - MathUtils.smoothstep(position, .8, 1.8)) : 0;
-      const targetY = MathUtils.damp(look.y, 1 - portraitLift, 4, dt);
-      look.set(Math.cos(azimuth) * lateral, targetY, -Math.sin(azimuth) * lateral);
+      desiredEye.lerpVectors(a.eye, b.eye, blend);
+      desiredTarget.lerpVectors(a.target, b.target, blend);
+      // In portrait, aim slightly lower to give the scene space above the copy.
+      if (aspect < 1) {
+        const heroWeight = 1 - MathUtils.smoothstep(position, .5, 1);
+        desiredEye.y += .35 * heroWeight;
+        desiredTarget.y -= .46 * heroWeight;
+        desiredTarget.z -= 1.6 * heroWeight;
+      }
+      view.subVectors(desiredTarget, desiredEye);
+      right.crossVectors(view, up).normalize();
+      const distance = view.length();
+      desiredTarget.addScaledVector(right, Math.tan(pointerX * .1) * distance);
+      desiredTarget.y += Math.tan(pointerY * .08) * distance;
+      camera.position.set(
+        MathUtils.damp(camera.position.x, desiredEye.x, 4, dt),
+        MathUtils.damp(camera.position.y, desiredEye.y, 4, dt),
+        MathUtils.damp(camera.position.z, desiredEye.z, 4, dt),
+      );
+      look.set(
+        MathUtils.damp(look.x, desiredTarget.x, 4, dt),
+        MathUtils.damp(look.y, desiredTarget.y, 4, dt),
+        MathUtils.damp(look.z, desiredTarget.z, 4, dt),
+      );
       camera.lookAt(look);
       mixer?.update(dt * (1 + .2 * Math.sin(position * Math.PI)));
       try {
@@ -162,16 +179,17 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
       try {
         renderer = new WebGLRenderer({ canvas: element!, context: context! });
         renderer.toneMapping = ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.15;
+        renderer.toneMappingExposure = 1;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = PCFShadowMap;
+        renderer.shadowMap.autoUpdate = false;
         renderer.debug.onShaderError = () => { shaderFailed = true; };
         const pmrem = new PMREMGenerator(renderer);
         const room = new RoomEnvironment();
         try {
           environment = pmrem.fromScene(room, .04);
           scene.environment = environment.texture;
-          scene.environmentIntensity = .65;
+          scene.environmentIntensity = .45;
         } finally {
           room.dispose();
           pmrem.dispose();
@@ -207,7 +225,7 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
         if (closed) { disposeModel(gltf.scene, bitmaps); return; }
         // GLTFLoader assigns sRGB to base-color maps and leaves data maps linear.
         model = gltf.scene;
-        if (bitmaps.size !== 3) throw new Error("Stadium textures missing");
+        if (bitmaps.size !== gltf.parser.json.images.length) throw new Error("Stadium textures missing");
         const bounds = new Box3().setFromObject(model);
         const center = bounds.getCenter(new Vector3());
         const size = bounds.getSize(new Vector3());
@@ -216,13 +234,22 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
         stage.scale.setScalar(scale);
         model.position.sub(new Vector3(center.x, bounds.min.y, center.z));
         model.traverse((object) => {
+          if (object instanceof SpotLight) {
+            // Source candela values refer to metres. Normalize and bound the
+            // accents for the smaller scene, keeping the key as the only shadow.
+            object.intensity = Math.min(object.intensity * scale * scale, 22);
+            object.visible = object.name === "Spot" || object.name.replace(".", "") === "Spot002";
+            object.distance = 12;
+            object.castShadow = false;
+          }
           if (object instanceof Mesh) {
-            object.castShadow = true;
+            object.castShadow = !object.name.startsWith("sports-soccer-ball") && !object.parent?.name.startsWith("sports-soccer-ball");
             object.receiveShadow = true;
           }
         });
         stage.add(model);
         scene.add(stage);
+        renderer.shadowMap.needsUpdate = true;
         mixer = new AnimationMixer(model);
         const clip = gltf.animations.find(({ name }) => name === "sports-soccer-ballAction");
         if (clip) mixer.clipAction(clip).play();

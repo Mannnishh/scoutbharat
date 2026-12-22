@@ -4,6 +4,9 @@ test.use({ launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-s
 
 test("the locally bundled stadium renders WebGL and stays within the enhanced transfer budget", async ({ page }) => {
   test.slow();
+  const errors: string[] = [];
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1024, height: 768 });
   const transfers: Promise<number>[] = [];
   page.on("requestfinished", (request) => transfers.push(request.sizes()
@@ -22,11 +25,14 @@ test("the locally bundled stadium renders WebGL and stays within the enhanced tr
   const bytes = (await Promise.all(transfers)).reduce((total, transfer) => total + transfer, 0);
   console.log(`Landing transfer with WebGL and stadium GLB: ${bytes} bytes`);
   expect(bytes).toBeLessThanOrEqual(3 * 1024 * 1024);
-  for (const width of [320, 360, 768, 1440]) {
+  for (const width of [320, 360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(backdrop).toHaveAttribute("data-renderer", "webgl");
   }
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.locator(".stadium-webgl-canvas").evaluate((canvas) => canvas.getBoundingClientRect().bottom <= document.querySelector(".site-footer")!.getBoundingClientRect().top + 1)).toBe(true);
+  expect(errors).toEqual([]);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator(".stadium-webgl-canvas")).toHaveCount(0);
   await expect(backdrop).toHaveAttribute("data-renderer", "fallback");

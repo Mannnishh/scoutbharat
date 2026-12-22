@@ -1,16 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlayerCard } from "./player-card";
 import { useHydrated } from "./use-hydrated";
 
 const WebGLStadium = dynamic(() => import("./stadium/stadium-webgl").catch(() => ({ default: () => null })), { ssr: false });
 const chapters = ["home", "drills", "trials", "radar", "end"] as const;
 const metrics = [
-  { drill: "sprint20", label: "Speed", reference: "20 m sprint" },
-  { drill: "illinois", label: "Agility", reference: "Illinois shuttle" },
-  { drill: "wall_pass", label: "Technique", reference: "Wall pass" },
+  { drill: "sprint20", label: "20 m Sprint", reference: "20 m sprint" },
+  { drill: "illinois", label: "Illinois Agility", reference: "Illinois shuttle" },
+  { drill: "wall_pass", label: "Wall Pass", reference: "Wall pass" },
 ] as const;
 const districts = [
   { city: "Imphal", state: "Manipur", initials: "L.T.", bracket: "U-17", position: "FWD", label: "forward", scores: [82, 76, 70] },
@@ -21,57 +21,16 @@ const districts = [
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 function PassportRating({ district }: { district: (typeof districts)[number] }) {
-  const gradient = useId();
-  const node = useRef<HTMLDivElement>(null);
-  const figure = useRef<HTMLSpanElement>(null);
-  const overall = Math.round(district.scores.reduce((sum: number, score) => sum + score, 0) / district.scores.length);
-  useEffect(() => {
-    const target = node.current;
-    const count = figure.current;
-    if (!target || !count) return;
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    function finish() {
-      cancelAnimationFrame(frame);
-      if (count) count.textContent = String(overall);
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      if (motion.matches) return;
-      target.dataset.reveal = "true";
-      count.textContent = "0";
-      const start = performance.now();
-      function tick(now: number) {
-        const t = clamp((now - start) / 1000);
-        if (count) count.textContent = String(Math.round(overall * (1 - (1 - t) ** 3)));
-        if (t < 1) frame = requestAnimationFrame(tick);
-      }
-      frame = requestAnimationFrame(tick);
-    }, { threshold: .3 });
-    observer.observe(target);
-    motion.addEventListener("change", finish);
-    return () => {
-      observer.disconnect();
-      motion.removeEventListener("change", finish);
-      cancelAnimationFrame(frame);
-    };
-  }, [overall]);
-  return <div className="stadium-rating" ref={node}>
-    <div className="stadium-overall">
-      <span className="sr-only">Overall sample rating {overall}</span>
-      <span className="stadium-score" ref={figure} aria-hidden="true">{overall}</span><small aria-hidden="true">OVR</small>
-    </div>
-    <p className="stadium-player">{district.initials}
-      <span>{district.city}, {district.state} · {district.bracket} {district.label}</span>
-    </p>
+  return <div className="stadium-rating">
+    <p className="stadium-sample-label">Sample Profile · Synthetic Calibration Percentile</p>
+    <h2 id="stadium-radar">A passport in numbers.</h2>
+    <p className="stadium-lede">Compare illustrative drill percentiles across four grassroots hubs.</p>
     <dl className="stadium-rating-bars">
       {metrics.map(({ label }, index) => <div key={label}>
-        <dt>{label}</dt><dd>{district.scores[index]}</dd>
+        <dt>{label}</dt><dd>P{district.scores[index]}</dd>
         <svg viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true">
-          <defs><linearGradient id={`${gradient}-${index}`}><stop stopColor="#d6f6a6" /><stop offset="1" stopColor="#e9b04b" /></linearGradient></defs>
-          <rect className="rating-rail" width="100" height="2" rx="1" />
-          <rect className="rating-value" width={district.scores[index]} height="2" rx="1" fill={`url(#${gradient}-${index})`} />
+          <rect className="rating-rail" width="100" height="2" />
+          <rect className="rating-value" width={district.scores[index]} height="2" />
         </svg>
       </div>)}
     </dl>
@@ -93,8 +52,6 @@ export function StadiumShowcase() {
     const progress = indicator.current;
     if (!root || !progress) return;
     const sections = chapters.map((id) => root.querySelector<HTMLElement>(`#${id}`)!);
-    const towns = root.querySelector<HTMLElement>(".stadium-towns")!;
-    const track = root.querySelector<HTMLElement>(".stadium-town-track")!;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     let timer = 0;
@@ -111,16 +68,9 @@ export function StadiumShowcase() {
       }
       chapter.current = current;
       root.dataset.chapter = chapters[Math.floor(current)];
-      const header = parseFloat(getComputedStyle(towns).top) || 0;
-      const districtBounds = sections[2].getBoundingClientRect();
-      const clip = towns.clientWidth;
-      const townProgress = reduce.matches ? 0 : clamp((header - districtBounds.top) / Math.max(1, districtBounds.height - towns.clientHeight));
-      const travel = Math.max(0, track.scrollWidth - clip * .72);
-      track.style.setProperty("--town-offset", `${-travel * townProgress}px`);
-      towns.dataset.town = String(Math.min(3, Math.floor(townProgress * 4)));
       const position = clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
       progress.style.setProperty("--page-progress", String(position));
-      root.dataset.moved = String(scrollY > 80);
+
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(render);
@@ -161,13 +111,13 @@ export function StadiumShowcase() {
 
   return <>
   <div id="prog" ref={indicator} aria-hidden="true" />
-  <div className="stadium-story" ref={story} data-chapter="home" data-moved="false">
+  <div className="stadium-story" ref={story} data-chapter="home">
     <div className="stadium-backdrop" data-renderer={renderer} aria-hidden="true">
       <div className="stadium-still" />
       {enhance && <WebGLStadium chapter={chapter} onMode={setRenderer} />}
       <div className="vig" />
     </div>
-    <div className="cue" aria-hidden="true" />
+    <div className="stadium-content">
 
     <section className="stadium-chapter stadium-home" id="home" aria-labelledby="stadium-title">
       <p className="hero-kicker">Grassroots football · India</p>
@@ -182,6 +132,9 @@ export function StadiumShowcase() {
         <a className="button button-persona" href="/join">Join free</a>
         <a className="stadium-text-link" href="/trials">Browse Open Trials</a>
       </div>
+      <nav className="stadium-chapter-nav" aria-label="Landing chapters">
+        <a href="#drills">Drills</a><a href="#trials">Districts</a><a href="#radar">Passport</a><a href="#end">Join</a>
+      </nav>
     </section>
 
     <section className="stadium-chapter stadium-drills" id="drills" aria-labelledby="stadium-drills">
@@ -194,19 +147,20 @@ export function StadiumShowcase() {
       </aside>
     </section>
 
-    <section id="trials" className="stadium-trials" aria-labelledby="stadium-trials">
-      <div className="stadium-towns" data-town="0">
-        <h2 className="sr-only" id="stadium-trials">Open district trials</h2>
-        <ul className="stadium-town-track">{districts.map(({ city }) => <li key={city}>{city}</li>)}</ul>
+    <section id="trials" className="stadium-chapter stadium-trials" aria-labelledby="stadium-trials">
+      <div className="stadium-towns">
         <div className="stadium-town-copy">
+          <h2 id="stadium-trials">Find your next trial.</h2>
           <p className="stadium-lede">Explore district trial listings by state, age bracket and position.</p>
           <a className="button button-primary" href="/trials">Browse Open Trials</a>
         </div>
+        <ul className="stadium-town-track" aria-label="Grassroots hubs">
+          {districts.map(({ city, state }) => <li key={city}><strong>{city}</strong><span>{state}</span></li>)}
+        </ul>
       </div>
     </section>
 
     <section className="stadium-chapter stadium-radar" id="radar" aria-labelledby="stadium-radar">
-      <h2 className="sr-only" id="stadium-radar">Sample player passports</h2>
       <div className="stadium-passport">
         <PassportRating key={district.city} district={district} />
         <div className="stadium-passport-card">
@@ -229,6 +183,7 @@ export function StadiumShowcase() {
       <p className="stadium-lede">Create your free player passport.</p>
       <a href="/join" className="button button-primary">Join free</a>
     </section>
+    </div>
   </div>
   </>;
 }
