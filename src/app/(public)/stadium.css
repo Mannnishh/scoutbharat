@@ -7,7 +7,7 @@
   position: relative;
   isolation: isolate;
 }
-.stadium-backdrop, .stadium-content { grid-area: 1 / 1; min-width: 0; }
+.stadium-backdrop, .stadium-content, .stadium-progress-rail { grid-area: 1 / 1; min-width: 0; }
 .stadium-backdrop {
   position: sticky; top: 0; align-self: start; height: 100svh;
   overflow: clip; z-index: -1; background: #273341; pointer-events: none;
@@ -52,18 +52,21 @@
   max-width: min(100%, 29rem); color: var(--color-chalk); }
 .stadium-references h3 { font-size: .92rem; color: var(--color-floodlight); font-weight: 700; }
 .stadium-references ul { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .2rem .9rem; font-size: .85rem; }
-.stadium-trials { min-height: min(82svh, 45rem); background: #101713; border-block: 1px solid var(--line); }
-.stadium-towns { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.25fr); gap: clamp(2rem, 7vw, 8rem);
+.stadium-trials { min-height: min(82svh, 45rem); background: linear-gradient(90deg, #080c0ac9, #080c0a1a 70%); border-block: 1px solid var(--line); }
+.stadium-towns { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.25fr); gap: clamp(2rem, 10vw, 11rem);
   width: min(100%, 78rem); margin-inline: auto; align-items: center; }
+.stadium-town-copy { padding: clamp(1rem, 2vw, 2rem); background: #0b100ed9; border: 1px solid #a1b7ab55; }
 .stadium-town-copy h2 { max-width: 11ch; }
-.stadium-town-track { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1px; background: #425048; border: 1px solid #425048; }
-.stadium-town-track li { min-width: 0; padding: clamp(.85rem, 2.5vw, 2rem); background: #131b17; display: grid; gap: .65rem; }
+.stadium-town-track { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1rem; }
+.stadium-town-track li { min-width: 0; }
+.district-tile { display: grid; gap: .65rem; padding: clamp(.85rem, 2.5vw, 2rem); background: #101713d9; border: 1px solid #a1b7ab80; color: var(--color-chalk); text-decoration: none; transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease; }
+.district-tile:hover, .district-tile:focus-visible, .district-tile[data-active="true"] { border-color: var(--color-floodlight); background: #15251fe6; text-decoration: none; }
 .stadium-town-track strong { font-size: clamp(1.6rem, 3.4vw, 3.15rem); overflow-wrap: normal; }
-.stadium-town-track span { color: var(--color-touchline); font-size: .95rem; }
-.stadium-radar { background: #0b100e; min-height: min(90svh, 52rem); }
+.stadium-town-track span { color: #e1ebe4; font-size: .95rem; }
+.stadium-radar { background: linear-gradient(90deg, #080c0a8c, #080c0a14 55%, #080c0a66); min-height: min(90svh, 52rem); }
 .stadium-passport { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: clamp(2rem, 6vw, 6rem);
   align-items: center; width: min(100%, 68rem); margin-inline: auto; }
-.stadium-rating { max-width: 34rem; }
+.stadium-rating { max-width: 34rem; padding: clamp(1rem, 2vw, 2rem); background: #0b100ed9; border: 1px solid #a1b7ab55; }
 .stadium-sample-label { color: var(--color-floodlight); font-size: .9rem; margin-bottom: .65rem; }
 .stadium-rating h2 { font-size: clamp(2.9rem, 5.5vw, 5.5rem); max-width: 15ch; }
 .stadium-rating-bars { display: grid; gap: 1rem; margin-block-start: 1.3rem; }
@@ -71,8 +74,8 @@
 .stadium-rating-bars dd { font: 800 1.65rem/1 "Barlow Condensed", sans-serif; color: var(--color-floodlight); }
 .stadium-rating-bars svg { grid-column: 1 / -1; width: 100%; height: 4px; }
 .rating-rail { fill: #f2f0e634; }
-.rating-value { fill: var(--color-floodlight); transform-origin: left; animation: stadium-meter 350ms ease-out both; }
-@keyframes stadium-meter { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.rating-value { fill: var(--color-floodlight); transition: width 350ms ease-out; }
+
 .stadium-passport-card { display: grid; gap: .8rem; min-width: 0; justify-items: center; align-self: center; }
 .stadium-passport-card .player-depth { width: min(100%, 23rem); }
 .stadium-passport-card .player-card { padding: clamp(.8rem, 2vw, 1.5rem); }
@@ -83,22 +86,39 @@
 .stadium-hubs .button { padding-inline: .6rem; font-size: .85rem; background: #131b17; }
 .stadium-hubs .button[aria-pressed="true"] { border-color: var(--color-dry-earth); background: var(--color-floodlight); }
 .stadium-end { min-height: min(64svh, 32rem); text-align: center; align-items: center;
-  background: linear-gradient(#0b100ebd, #0b100ee6); }
+  background: radial-gradient(ellipse at center, #0b100ed9 0%, #0b100e66 60%, #0b100e20); }
 @media (max-width: 47.5rem) {
   .stadium-home { justify-content: flex-end; padding-bottom: 1.5rem; }
   .stadium-still { background-image: url("/images/stadium-poster-mobile.webp"); }
   .stadium-chapter h1 { font-size: clamp(3.35rem, 15vw, 6.5rem); }
   .stadium-backdrop .vig { background: linear-gradient(0deg, #070b0af5, #070b0ac9 35%, transparent 78%); }
-  .stadium-drills { align-items: flex-start; text-align: left; background: linear-gradient(0deg, #0b100ee8, #0b100e20); }
+  .stadium-drills { align-items: flex-start; justify-content: flex-end; padding-bottom: clamp(2rem,8vh,4rem); text-align: left; background: linear-gradient(0deg, #0b100ee8, #0b100e20); }
   .stadium-references ul { justify-content: flex-start; }
   .stadium-towns, .stadium-passport { grid-template-columns: minmax(0,1fr); gap: 1.5rem; }
   .stadium-town-track strong { font-size: clamp(1.5rem, 6.5vw, 2.5rem); }
-  .stadium-town-track li { padding: .85rem .6rem; }
+  .district-tile { padding: .85rem .6rem; }
+  .stadium-town-track { gap: .5rem; }
+  .stadium-town-copy, .stadium-rating { padding: .75rem; }
   .stadium-radar { padding-block: 3rem; }
   .stadium-rating-bars { gap: .7rem; }
   .stadium-chapter-nav { margin-top: .65rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stadium-line > span, .rating-value { animation: none; }
+  .stadium-line > span, .stadium-card-transition { animation: none; }
+  .rating-value, .district-tile, .stadium-card-transition { transition: none; }
   .stadium-webgl-canvas { transition: none; }
 }
+
+.stadium-story[data-chapter="trials"] .vig, .stadium-story[data-chapter="radar"] .vig, .stadium-story[data-chapter="end"] .vig { background: #080c0a25; }
+.stadium-progress-rail { position: sticky; top: calc(50svh - 110px); align-self: start; justify-self: end; z-index: 2; display: grid; margin-inline-end: .5rem; }
+.stadium-progress-rail a { display: grid; place-items: center; width: 36px; height: 44px; text-decoration: none; }
+.stadium-progress-rail a > span:last-child { width: 10px; height: 10px; border: 1px solid #f5f4ec; border-radius: 50%; background: #101713; box-shadow: 0 0 0 3px #080c0a80; }
+.stadium-progress-rail a[aria-current="location"] > span:last-child { background: var(--color-floodlight); }
+.stadium-card-transition { width: min(100%, 23rem); animation: stadium-card-in 180ms ease-out; transition: transform 180ms ease; }
+.stadium-card-transition .player-depth { width: 100%; }
+@keyframes stadium-card-in { from { opacity: .65; } to { opacity: 1; } }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .district-tile:hover, .stadium-card-transition:hover { transform: translateY(-3px); }
+}
+@media (max-width: 63rem) { .stadium-progress-rail { display: none; } }
+@media (prefers-reduced-motion: reduce) { .stadium-card-transition { animation: none; transition: none; } }

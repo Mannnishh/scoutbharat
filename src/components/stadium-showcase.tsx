@@ -7,16 +7,17 @@ import { useHydrated } from "./use-hydrated";
 
 const WebGLStadium = dynamic(() => import("./stadium/stadium-webgl").catch(() => ({ default: () => null })), { ssr: false });
 const chapters = ["home", "drills", "trials", "radar", "end"] as const;
+const chapterLabels = ["Home", "Drills", "Districts", "Passport", "Join"];
 const metrics = [
   { drill: "sprint20", label: "20 m Sprint", reference: "20 m sprint" },
   { drill: "illinois", label: "Illinois Agility", reference: "Illinois shuttle" },
   { drill: "wall_pass", label: "Wall Pass", reference: "Wall pass" },
 ] as const;
 const districts = [
-  { city: "Imphal", state: "Manipur", initials: "L.T.", bracket: "U-17", position: "FWD", label: "forward", scores: [82, 76, 70] },
-  { city: "Malappuram", state: "Kerala", initials: "M.P.", bracket: "U-15", position: "MID", label: "midfielder", scores: [73, 88, 82] },
-  { city: "Margao", state: "Goa", initials: "R.N.", bracket: "U-19", position: "GK", label: "goalkeeper", scores: [80, 72, 83] },
-  { city: "Gumla", state: "Jharkhand", initials: "J.B.", bracket: "U-13", position: "DEF", label: "defender", scores: [75, 81, 69] },
+  { city: "Imphal", state: "Manipur", stateCode: "MN", initials: "L.T.", bracket: "U-17", position: "FWD", label: "forward", scores: [82, 76, 70] },
+  { city: "Malappuram", state: "Kerala", stateCode: "KL", initials: "M.P.", bracket: "U-15", position: "MID", label: "midfielder", scores: [73, 88, 82] },
+  { city: "Margao", state: "Goa", stateCode: "GA", initials: "R.N.", bracket: "U-19", position: "GK", label: "goalkeeper", scores: [80, 72, 83] },
+  { city: "Gumla", state: "Jharkhand", stateCode: "JH", initials: "J.B.", bracket: "U-13", position: "DEF", label: "defender", scores: [75, 81, 69] },
 ] as const;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -39,7 +40,10 @@ function PassportRating({ district }: { district: (typeof districts)[number] }) 
 
 export function StadiumShowcase() {
   const ready = useHydrated();
-  const [activeDistrict, selectDistrict] = useState(0);
+  const [activeDistrict, setActiveDistrict] = useState(0);
+  const activeHub = useRef(0);
+  const [activeChapter, setActiveChapter] = useState<(typeof chapters)[number]>("home");
+  function selectDistrict(index: number) { activeHub.current = index; setActiveDistrict(index); }
   const [enhance, setEnhance] = useState(false);
   const [renderer, setRenderer] = useState<"fallback" | "webgl">("fallback");
   const chapter = useRef(0);
@@ -67,7 +71,9 @@ export function StadiumShowcase() {
         if (midpoint >= bounds.top) current = index + Math.min(.999, clamp((midpoint - bounds.top) / bounds.height));
       }
       chapter.current = current;
-      root.dataset.chapter = chapters[Math.floor(current)];
+      const active = chapters[Math.floor(current)];
+      root.dataset.chapter = active;
+      setActiveChapter(active);
       const position = clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
       progress.style.setProperty("--page-progress", String(position));
 
@@ -111,12 +117,15 @@ export function StadiumShowcase() {
 
   return <>
   <div id="prog" ref={indicator} aria-hidden="true" />
-  <div className="stadium-story" ref={story} data-chapter="home">
+  <div className="stadium-story" ref={story} data-chapter={activeChapter} data-active-hub={activeDistrict}>
     <div className="stadium-backdrop" data-renderer={renderer} aria-hidden="true">
       <div className="stadium-still" />
-      {enhance && <WebGLStadium chapter={chapter} onMode={setRenderer} />}
+      {enhance && <WebGLStadium chapter={chapter} hub={activeHub} onMode={setRenderer} />}
       <div className="vig" />
     </div>
+    <nav className="stadium-progress-rail" aria-label="Chapter progress">
+      {chapters.map((id, index) => <a key={id} href={`#${id}`} aria-current={activeChapter === id ? "location" : undefined}><span className="sr-only">{chapterLabels[index]}</span><span aria-hidden="true" /></a>)}
+    </nav>
     <div className="stadium-content">
 
     <section className="stadium-chapter stadium-home" id="home" aria-labelledby="stadium-title">
@@ -155,23 +164,23 @@ export function StadiumShowcase() {
           <a className="button button-primary" href="/trials">Browse Open Trials</a>
         </div>
         <ul className="stadium-town-track" aria-label="Grassroots hubs">
-          {districts.map(({ city, state }) => <li key={city}><strong>{city}</strong><span>{state}</span></li>)}
+          {districts.map(({ city, state, stateCode }, index) => <li key={city}><a href={`/trials?state=${stateCode}`} className="district-tile" data-active={activeDistrict === index} onPointerEnter={(event) => { if (event.pointerType === "mouse") selectDistrict(index); }} onFocus={() => selectDistrict(index)} onClick={() => selectDistrict(index)}><strong>{city}</strong><span>{state}</span></a></li>)}
         </ul>
       </div>
     </section>
 
     <section className="stadium-chapter stadium-radar" id="radar" aria-labelledby="stadium-radar">
       <div className="stadium-passport">
-        <PassportRating key={district.city} district={district} />
+        <PassportRating district={district} />
         <div className="stadium-passport-card">
           <div className="stadium-hubs" role="group" aria-label="Grassroots hubs">
             {districts.map(({ city }, index) => <button type="button" key={city} className="button button-persona"
               disabled={!ready} aria-pressed={activeDistrict === index} onClick={() => selectDistrict(index)}>{city}</button>)}
           </div>
-          <PlayerCard initials={district.initials} bracket={district.bracket} position={district.position}
+          <div className="stadium-card-transition" key={district.city}><PlayerCard initials={district.initials} bracket={district.bracket} position={district.position}
             hub={`${district.city}, ${district.state}`} scores={metrics.map(({ drill }, index) => ({
               drill, percentile: district.scores[index], tier: "review_ready",
-            }))} />
+            }))} /></div>
           <a className="button button-persona" href="/scout">Explore Scout Radar</a>
           <p className="sr-only" role="status">{district.city} sample passport selected</p>
         </div>

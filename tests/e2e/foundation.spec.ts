@@ -97,6 +97,15 @@ test("the five chapters and compact district grid work when WebGL is unavailable
   await expect(towns).toHaveCSS("position", "static");
   await page.locator("#trials").scrollIntoViewIfNeeded();
   await expect(story).toHaveAttribute("data-chapter", "trials");
+  for (const [index, name, code] of [[0, "Imphal", "MN"], [1, "Malappuram", "KL"], [2, "Margao", "GA"], [3, "Gumla", "JH"]] as const) {
+    const link = towns.getByRole("link", { name: new RegExp(name) });
+    await expect(link).toHaveAttribute("href", `/trials?state=${code}`);
+    await link.focus();
+    await expect(story).toHaveAttribute("data-active-hub", String(index));
+    await expect(link).toHaveAttribute("data-active", "true");
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+  }
+  await towns.getByRole("link", { name: /Imphal/ }).focus();
   for (const width of [320, 360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.locator("#trials").scrollIntoViewIfNeeded();
@@ -113,6 +122,9 @@ test("the five chapters and compact district grid work when WebGL is unavailable
   await page.locator("#radar").scrollIntoViewIfNeeded();
   await expect(story).toHaveAttribute("data-chapter", "radar");
   await expect(page.locator("#radar .card-rating strong")).toHaveText("76");
+  await page.locator("#radar").getByRole("button", { name: "Gumla" }).click();
+  await expect(story).toHaveAttribute("data-active-hub", "3");
+  await expect(towns.getByRole("link", { name: /Gumla/ })).toHaveAttribute("data-active", "true");
   await page.locator("#end").scrollIntoViewIfNeeded();
   await expect(story).toHaveAttribute("data-chapter", "end");
   for (const width of [320, 360, 768]) {
@@ -194,6 +206,7 @@ test("desktop reduced-motion landing uses the matching poster within the core bu
     .then(({ responseBodySize, responseHeadersSize }) => responseBodySize + responseHeadersSize)));
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(page.locator(".stadium-backdrop")).toHaveAttribute("data-renderer", "fallback");
   await expect(page.locator(".stadium-webgl-canvas")).toHaveCount(0);
   expect(requests).toContain("/images/stadium-poster.webp");
   expect(requests).not.toContain("/models/stadium.glb");

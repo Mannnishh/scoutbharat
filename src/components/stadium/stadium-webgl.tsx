@@ -4,19 +4,19 @@ import { useEffect, useRef, type RefObject } from "react";
 import {
   ACESFilmicToneMapping, AnimationMixer, Box3, Color, DirectionalLight, Group,
   HemisphereLight, MathUtils, Mesh, PCFShadowMap, PerspectiveCamera, PMREMGenerator,
-  Scene, SpotLight, Texture, Vector3, WebGLRenderer, type Material,
+  Scene, SpotLight, Texture, Vector3, WebGLRenderer, PlaneGeometry, ShaderMaterial, type Material, type Object3D,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const shots = [
-  { eye: [2.4, .58, 1.2], target: [-3.4, .49, .45] },
-  { eye: [1.05, .28, .6], target: [-3.3, .55, -2.6] },
-  { eye: [2.5, .62, 2.1], target: [-2, .66, -1.9] },
-  { eye: [2.7, .75, 2.3], target: [-1.6, .7, -2.1] },
-  { eye: [3.7, .9, 2.1], target: [-1.4, .65, -1.9] },
-].map(({ eye, target }) => ({ eye: new Vector3(...eye), target: new Vector3(...target) }));
-type Props = { chapter: RefObject<number>; onMode: (mode: "webgl" | "fallback") => void };
+  { eye: [.30, .035, .20], target: [-.055, .055, .065], ballRelative: true, scale: 3.5 },
+  { eye: [.54, .12, .42], target: [-.18, .10, -.10], ballRelative: true, scale: 3 },
+  { eye: [4.2, 3.35, 5.5], target: [0, .35, 0], ballRelative: false, scale: 3 },
+  { eye: [.65, .22, .52], target: [-.04, .09, .025], ballRelative: true, scale: 2.6 },
+  { eye: [9.5, 6.5, 12.5], target: [0, 2.7, 0], ballRelative: false, scale: 1 },
+].map(({ eye, target, ...shot }) => ({ eye: new Vector3(...eye), target: new Vector3(...target), ...shot }));
+type Props = { chapter: RefObject<number>; hub: RefObject<number>; onMode: (mode: "webgl" | "fallback") => void };
 
 function disposeModel(root: Group, bitmaps: Set<ImageBitmap>) {
   const materials = new Set<Material>();
@@ -36,7 +36,7 @@ function disposeModel(root: Group, bitmaps: Set<ImageBitmap>) {
   bitmaps.clear();
 }
 
-export default function StadiumWebGL({ chapter, onMode }: Props) {
+export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
 
     const abort = new AbortController();
     const scene = new Scene();
-    const camera = new PerspectiveCamera(38, 1, .025, 25);
+    const camera = new PerspectiveCamera(38, 1, .006, 30);
     const bitmaps = new Set<ImageBitmap>();
     const key = new DirectionalLight(0xffe3cf, 1.65);
     key.position.set(-6, 12, 7);
@@ -63,6 +63,23 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
     let environment: ReturnType<PMREMGenerator["fromScene"]> | undefined;
     let model: Group | undefined;
     let mixer: AnimationMixer | undefined;
+    let ball: Object3D | undefined;
+    let ballRadius = 0;
+    let modelScale = 1;
+    let groundY = 0;
+    let artisticScale = shots[0].scale;
+    const ballPosition = new Vector3();
+    const authoredScale = new Vector3();
+    const authoredPosition = new Vector3();
+    const warm = new Color(0xffe3cf);
+    const hubTones = [new Color(0xffe3cf), new Color(0xffd9b0), new Color(0xffeecf), new Color(0xe3f0ff)];
+    const contact = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
+      transparent: true, depthWrite: false,
+      vertexShader: "varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader: "varying vec2 vUv; void main(){float r=length(vUv-.5)*2.;gl_FragColor=vec4(0.025,0.035,0.025,.72*(1.-smoothstep(.16,1.,r)));}",
+    }));
+    contact.rotation.x = -Math.PI / 2;
+    scene.add(contact);
     let frame = 0;
     let last = 0;
     let closed = false;
@@ -93,6 +110,8 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
         bitmaps.forEach((bitmap) => bitmap.close());
         bitmaps.clear();
       }
+      contact.geometry.dispose();
+      contact.material.dispose();
       key.shadow.dispose();
       environment?.dispose();
       renderer?.dispose();
@@ -117,26 +136,58 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
     function render(now: number) {
       frame = 0;
       if (!renderer || !model || closed || !visible || document.hidden) return;
-      const dt = last ? Math.min(.065, (now - last) / 1000) : 1 / 60;
+      const dt = last ? Math.min(.5, (now - last) / 1000) : 1 / 60;
       last = now;
       const position = MathUtils.clamp(chapter.current, 0, 4);
       const index = Math.min(Math.floor(position), 3);
       const blend = MathUtils.smoothstep(position - index, .5, 1);
       const a = shots[index], b = shots[index + 1];
+      if (!ball) return;
+      // Reset the animated node before applying the artistic presentation scale.
+      ball.scale.copy(authoredScale);
+      ball.position.copy(authoredPosition);
+      mixer?.update(Math.min(dt, .065));
+      authoredScale.copy(ball.scale);
+      authoredPosition.copy(ball.position);
+      artisticScale = MathUtils.damp(artisticScale, MathUtils.lerp(a.scale, b.scale, blend), 5, dt);
+      ball.scale.multiplyScalar(artisticScale);
+      ball.getWorldPosition(ballPosition);
+      // The baked animation runs below the turf surface. Preserve its lateral
+      // motion while seating the enlarged sphere on the actual grass surface.
+      ball.position.y += (groundY + ballRadius * artisticScale - ballPosition.y) / modelScale;
+      ball.getWorldPosition(ballPosition);
+      // Keep the soft contact patch on the authored turf, below the ball.
+      contact.position.set(ballPosition.x, groundY + .0007, ballPosition.z);
+      contact.scale.setScalar(ballRadius * artisticScale * 4.4);
       desiredEye.lerpVectors(a.eye, b.eye, blend);
       desiredTarget.lerpVectors(a.target, b.target, blend);
-      // In portrait, aim slightly lower to give the scene space above the copy.
+      const tracking = MathUtils.lerp(Number(a.ballRelative), Number(b.ballRelative), blend);
+      desiredEye.addScaledVector(ballPosition, tracking);
+      desiredTarget.addScaledVector(ballPosition, tracking);
+      const heroWeight = 1 - MathUtils.smoothstep(position, .5, 1);
+      const trialWeight = Math.max(0, 1 - Math.abs(position - 2.4) / .9);
+      const radarWeight = Math.max(0, 1 - Math.abs(position - 3.4) / .7);
+      const hubWeight = Math.max(trialWeight, radarWeight);
+      const hubShift = (hub.current - 1.5);
+      desiredEye.x += hubShift * .48 * trialWeight + hubShift * .045 * radarWeight;
+      desiredTarget.z += hubShift * .32 * trialWeight + hubShift * .04 * radarWeight;
+      key.color.lerp(warm, 1 - Math.exp(-4 * dt));
+      key.color.lerp(hubTones[hub.current] ?? warm, hubWeight * (1 - Math.exp(-4 * dt)));
       if (aspect < 1) {
-        const heroWeight = 1 - MathUtils.smoothstep(position, .5, 1);
-        desiredEye.y += .35 * heroWeight;
-        desiredTarget.y -= .46 * heroWeight;
-        desiredTarget.z -= 1.6 * heroWeight;
+        // Center macro subjects in portrait and lift them above the copy.
+        desiredTarget.x += .055 * heroWeight;
+        desiredTarget.z -= .065 * heroWeight;
+        const drillWeight = Math.max(0, 1 - Math.abs(position - 1.4) / .65);
+        desiredTarget.y -= .14 * heroWeight + .28 * drillWeight;
+        const wide = 1 - tracking;
+        desiredEye.sub(desiredTarget).multiplyScalar(1 + wide * (1 / Math.max(aspect, .5) - 1)).add(desiredTarget);
       }
       view.subVectors(desiredTarget, desiredEye);
       right.crossVectors(view, up).normalize();
       const distance = view.length();
       desiredTarget.addScaledVector(right, Math.tan(pointerX * .1) * distance);
       desiredTarget.y += Math.tan(pointerY * .08) * distance;
+      if (!painted) { camera.position.copy(desiredEye); look.copy(desiredTarget); }
       camera.position.set(
         MathUtils.damp(camera.position.x, desiredEye.x, 4, dt),
         MathUtils.damp(camera.position.y, desiredEye.y, 4, dt),
@@ -148,7 +199,7 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
         MathUtils.damp(look.z, desiredTarget.z, 4, dt),
       );
       camera.lookAt(look);
-      mixer?.update(dt * (1 + .2 * Math.sin(position * Math.PI)));
+
       try {
         renderer.render(scene, camera);
         if (shaderFailed) throw new Error("Stadium shader failed");
@@ -230,6 +281,7 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
         const center = bounds.getCenter(new Vector3());
         const size = bounds.getSize(new Vector3());
         const scale = 10 / Math.max(size.x, size.z);
+        modelScale = scale;
         const stage = new Group();
         stage.scale.setScalar(scale);
         model.position.sub(new Vector3(center.x, bounds.min.y, center.z));
@@ -249,6 +301,18 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
         });
         stage.add(model);
         scene.add(stage);
+        ball = model.getObjectByName("sports-soccer-ball");
+        if (!ball) throw new Error("Stadium football missing");
+        authoredPosition.copy(ball.position);
+        authoredScale.copy(ball.scale);
+        const ballSize = new Box3().setFromObject(ball).getSize(new Vector3());
+        ballRadius = Math.max(ballSize.x, ballSize.y, ballSize.z) / 2;
+        // The first stadium_pitch primitive is the turf surface in this bundled GLB.
+        const pitch = model.getObjectByName("stadium_pitch");
+        let turf: Mesh | undefined;
+        pitch?.traverse((object) => { if (!turf && object instanceof Mesh) turf = object; });
+        if (!turf) throw new Error("Stadium turf missing");
+        groundY = new Box3().setFromObject(turf).max.y;
         renderer.shadowMap.needsUpdate = true;
         mixer = new AnimationMixer(model);
         const clip = gltf.animations.find(({ name }) => name === "sports-soccer-ballAction");
@@ -278,7 +342,7 @@ export default function StadiumWebGL({ chapter, onMode }: Props) {
       element.removeEventListener("webglcontextlost", fail);
       release();
     };
-  }, [chapter, onMode]);
+  }, [chapter, hub, onMode]);
 
   return <canvas ref={canvas} className="stadium-webgl-canvas" aria-hidden="true" />;
 }
