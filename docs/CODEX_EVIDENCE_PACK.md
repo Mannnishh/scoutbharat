@@ -23,7 +23,7 @@ Installed `find-animation-opportunities` and `improve-animations` project-locall
 | 4. Test | Approved | GPT-6.2 Sol (Medium) — system contracts and core logic are settled. This stage expands deterministic coverage against the approved release matrix. | `vitest`, `playwright-best-practices`, `security-best-practices`. See the [Stage 4 test matrix](STAGE_4_TEST_MATRIX.md). | Local SQLite and Chromium. Browser and deployment gaps are recorded in the matrix. |
 | 5. Review | Approved | GPT-6.2 Sol (High) — safeguarding, adversarial authorization and evidence integrity cross storage and service boundaries. | `security-best-practices`, `better-auth-best-practices`, `next-best-practices` and `code-simplification`. See the [Stage 5 audit](STAGE_5_REVIEW.md). | Reviewed locally against the synthetic contest scope. The final Codex review had zero findings. Provider and device assumptions are recorded in the audit. |
 | 6. Document | Approved | GPT-6.2 Sol (Light) · Synthesized verified repository artifacts and operating facts. | [README](../README.md), [architecture SVG](architecture.svg), [deployment runbook](STAGE_6_DOCUMENT.md) and this evidence update. | Verified repository paths, routes, npm scripts, Markdown links, SVG XML and the documentation-only diff. Codex review completed with zero findings. Hosted steps are pending Stage 7. |
-| 7. Ship | Pending | — | — | — |
+| 7. Ship | Production verified, docs awaiting review | GPT-6.2 Sol (Medium) · Hosted smoke, security checks and release documentation. | Playwright and security best practices. [Hosted verification](STAGE_7_SHIP.md) and [README](../README.md). | Merged release deployed. HTTP, Chromium and authorization checks passed. Previous deployment checked as a rollback candidate. |
 | 8. Automate | Pending | — | — | — |
 
 ## Stage 1 provenance
@@ -212,3 +212,9 @@ Verification passed a clean lockfile install, lint, typecheck, **67 unit tests**
 - [AGENTS.md](../AGENTS.md) and the [Stage 6.5B addendum](STAGE_2_PLAN.md#stage-65b-addendum) now define the same budgets as the existing browser checks. The WebGL enhancement continues to load automatically.
 
 Verification passed link checks, `git diff --check`, lint, typecheck, all **10 Chromium tests**, and the standalone production build. Chromium measured **249,976 bytes (244.1 KiB)** for the reduced-motion shell and **488,711 bytes (477.3 KiB)** for the automatic WebGL path, including the turf. The browser suite observed no third-party requests.
+
+### PR #7 review and Stage 7 release
+
+- Codex reviewed `ee41a841cc4bac47afb2a16ae02abfa8232a050a` and reported no major issues. PR #7 merged at `e907fe1ffeaf54eaa7a6ba089fb965977eb413ad`, and Vercel marked that commit deployed. [Exact Codex review receipt](https://github.com/Mannnishh/scoutbharat/pull/7#issuecomment-7700772513) · [Merged PR](https://github.com/Mannnishh/scoutbharat/pull/7)
+- **GPT-6.2 Sol (Medium)** was verified from the turn metadata. The work covered live release verification and documentation using `playwright-best-practices` and `security-best-practices`. [Stage 7 release record](STAGE_7_SHIP.md) · [README](../README.md)
+- Production HTTP and header checks passed. Five hosted Chromium checks passed across the pinned runs, covering both landing budgets, camera and capture, offline sync, and scouting and trials workflows. Hosted member sign-up remains gated. The previous successful production deployment was verified as a rollback candidate.
