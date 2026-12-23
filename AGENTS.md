@@ -11,7 +11,7 @@ Follow the approved scope in [Stage 2 Plan](docs/STAGE_2_PLAN.md). Keep Stage 3 
 
 For UI motion, consult `find-animation-opportunities` to identify useful interactions and `improve-animations` to audit existing motion. Use native CSS and inline SVG for core UI motion, honor reduced motion, and preserve the strict CSP.
 
-The project owner approved split landing transfer budgets for Stage 6.5B. The core/reduced-motion landing shell must stay at or below 250 KiB. The complete WebGL-enhanced landing at `/`, including the core shell, locally bundled Three.js and `public/textures/turf.jpg`, must stay at or below 500 KiB. The enhancement loads automatically on supported browsers when reduced motion is off. Both paths must use zero external CDNs and make zero third-party requests.
+The project owner approved split landing transfer budgets for the real stadium GLB overhaul. The core/reduced-motion landing shell must stay at or below 250 KiB (251,104 bytes on mobile and 251,182 bytes on desktop measured). The complete WebGL-enhanced landing at `/`, including the core shell, locally bundled Three.js and `public/models/stadium.glb`, must stay at or below 3 MiB (1,809,710 bytes measured in Chromium with local production transfer compression). The ceiling accommodates the original 2,471,232-byte model where transport compression is unavailable. The enhancement loads automatically on supported browsers when reduced motion is off. Both paths must use zero external CDNs and make zero third-party requests.
 
 Use `ui-ux-pro-max` as a design and accessibility reference. Keep generated preview assets and remote font imports out of the app. Apply existing self-hosted font, CSP, and transfer budget rules to any design suggestions.
 

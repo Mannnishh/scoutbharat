@@ -21,35 +21,50 @@ test("the lean landing keeps its navigation and passport accessible with reduced
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.locator("#home").getByRole("link", { name: "Join free" })).toBeFocused();
+  await expect(page.locator("#home").getByRole("link", { name: "Explore Guest Pass" })).toBeFocused();
 
   const menu = page.getByRole("button", { name: "Menu" });
   const primary = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(menu).toHaveAttribute("aria-expanded", "true");
-  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(primary).toBeHidden();
   await menu.click();
   await expect(primary.getByRole("link", { name: "Open Trials" })).toBeVisible();
+  for (const selector of [".stadium-cta .button", ".site-header .nav-entry", ".site-header .nav-link"]) {
+    const link = page.locator(selector).first();
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+    await link.hover();
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+  }
   await expect(page.locator(".stadium-backdrop")).toHaveAttribute("data-renderer", "fallback");
   await expect(page.locator(".stadium-towns")).toHaveCSS("position", "static");
+  expect(await page.locator("[id]").evaluateAll((elements) => elements.map((element) => element.id).filter((id, index, ids) => ids.indexOf(id) !== index))).toEqual([]);
   await expect(page.locator(".stadium-line span").first()).toHaveCSS("animation-name", "none");
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const landingBytes = (await Promise.all(transfers)).reduce((total, bytes) => total + bytes, 0);
   console.log(`Landing transfer with reduced motion: ${landingBytes} bytes`);
   expect(requested.filter((url) => url.endsWith(".woff2"))).toHaveLength(2);
-  expect(requested).toContain("/images/grain.svg");
+  expect(requested).toContain("/images/stadium-poster-mobile.webp");
+  expect(requested).not.toContain("/models/stadium.glb");
+  await expect(page.locator(".stadium-webgl-canvas")).toHaveCount(0);
   expect(requested).not.toContain("/textures/turf.jpg");
   expect(landingBytes).toBeLessThanOrEqual(250 * 1024);
+  for (const link of await page.locator(".button, .nav-entry, .nav-link").all()) {
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+    if (await link.isVisible()) {
+      await link.hover();
+      await expect(link).toHaveCSS("text-decoration-line", "none");
+    }
+  }
 
   const radar = page.locator("#radar");
-  await expect(radar.locator(".stadium-score")).toHaveText("76");
+  await expect(radar.locator(".card-rating strong")).toHaveText("76");
   await radar.getByRole("button", { name: "Gumla" }).click();
   await expect(radar.locator(".stadium-passport-card").getByText("Gumla, Jharkhand")).toBeVisible();
-  for (const width of [320, 360, 768, 1440]) {
+  for (const width of [320, 360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
-  await page.locator("#home").getByRole("link", { name: "Guest Pass", exact: true }).click();
+  await page.locator("#home").getByRole("link", { name: "Explore Guest Pass", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Guest Pass" })).toBeVisible();
   const demo = await page.request.get("/demo");
   const nonce = demo.headers()["content-security-policy"].match(/'nonce-([^']+)'/)?.[1];
@@ -58,7 +73,7 @@ test("the lean landing keeps its navigation and passport accessible with reduced
   expect(await demo.text()).toContain(`nonce="${nonce}"`);
 });
 
-test("the five chapters and sticky district track work when WebGL is unavailable", async ({ page }) => {
+test("the five chapters and compact district grid work when WebGL is unavailable", async ({ page }) => {
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, context: string, ...options: unknown[]) {
@@ -76,21 +91,40 @@ test("the five chapters and sticky district track work when WebGL is unavailable
   await expect(page.locator(".stadium-backdrop")).toHaveAttribute("data-renderer", "fallback");
   const story = page.locator(".stadium-story");
   await expect(story).toHaveAttribute("data-chapter", "home");
-  await page.locator("#drills").scrollIntoViewIfNeeded();
+  await page.getByRole("navigation", { name: "Landing chapters" }).getByRole("link", { name: "Drills" }).click();
   await expect(story).toHaveAttribute("data-chapter", "drills");
   const towns = page.locator(".stadium-towns");
-  await expect(towns).toHaveCSS("position", "sticky");
-  await towns.evaluate((element) => {
-    const section = element.parentElement!;
-    const top = section.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(element).top);
-    window.scrollTo(0, top + .8 * (section.offsetHeight - (element as HTMLElement).offsetHeight));
-  });
-  await expect(towns).toHaveAttribute("data-town", "3");
+  await expect(towns).toHaveCSS("position", "static");
+  await page.locator("#trials").scrollIntoViewIfNeeded();
   await expect(story).toHaveAttribute("data-chapter", "trials");
-  await expect.poll(() => page.locator(".stadium-town-track").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41)).toBeLessThan(-300);
+  for (const [index, name, code] of [[0, "Imphal", "MN"], [1, "Malappuram", "KL"], [2, "Margao", "GA"], [3, "Gumla", "JH"]] as const) {
+    const link = towns.getByRole("link", { name: new RegExp(name) });
+    await expect(link).toHaveAttribute("href", `/trials?state=${code}`);
+    await link.focus();
+    await expect(story).toHaveAttribute("data-active-hub", String(index));
+    await expect(link).toHaveAttribute("data-active", "true");
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+  }
+  await towns.getByRole("link", { name: /Imphal/ }).focus();
+  for (const width of [320, 360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.locator("#trials").scrollIntoViewIfNeeded();
+    for (const name of ["Imphal", "Malappuram", "Margao", "Gumla"]) {
+      const hub = towns.getByText(name, { exact: true });
+      await expect(hub).toBeInViewport();
+      expect(await hub.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= innerWidth && element.scrollWidth <= element.clientWidth;
+      })).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
   await page.locator("#radar").scrollIntoViewIfNeeded();
   await expect(story).toHaveAttribute("data-chapter", "radar");
-  await expect(page.locator(".stadium-score")).toHaveText("76");
+  await expect(page.locator("#radar .card-rating strong")).toHaveText("76");
+  await page.locator("#radar").getByRole("button", { name: "Gumla" }).click();
+  await expect(story).toHaveAttribute("data-active-hub", "3");
+  await expect(towns.getByRole("link", { name: /Gumla/ })).toHaveAttribute("data-active", "true");
   await page.locator("#end").scrollIntoViewIfNeeded();
   await expect(story).toHaveAttribute("data-chapter", "end");
   for (const width of [320, 360, 768]) {
@@ -112,6 +146,7 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
       label.getBoundingClientRect().top - document.querySelector(".site-header")!.getBoundingClientRect().bottom)).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+  await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("navigation", { name: "Account access" }).getByRole("link", { name: "Guest Pass", exact: true }).click();
   const builder = page.getByRole("form", { name: "Synthetic player card builder" });
   await builder.getByLabel("Fictional initials").selectOption("T.R.");
@@ -123,7 +158,12 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
   await builder.getByRole("link", { name: "Open new player passport" }).click();
   await expect(page.getByRole("heading", { name: "Player passport" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Print Tactical Dossier" })).toHaveCSS("text-decoration-line", "none");
+  await page.getByRole("link", { name: "Print Tactical Dossier" }).hover();
+  await expect(page.getByRole("link", { name: "Print Tactical Dossier" })).toHaveCSS("text-decoration-line", "none");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator(".matchday-switch summary").click();
   await expect(page.getByRole("navigation", { name: "Matchday workspace" })).toBeVisible();
+  await page.locator(".matchday-switch summary").click();
   await page.getByRole("link", { name: "Capture another drill" }).click();
   for (const width of [320, 360, 768]) {
     await page.setViewportSize({ width, height: 900 });
@@ -132,7 +172,8 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
   await page.getByRole("radio", { name: "Illinois agility shuttle" }).check();
   await expect(page.getByRole("heading", { name: "Pitch telemetry" })).toBeVisible();
   await expect(page.getByText("22 cm", { exact: true })).toBeVisible();
-  await page.getByText("Switch or sign out", { exact: true }).click();
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator(".matchday-switch summary").click();
   await page.getByRole("button", { name: "Switch to PT teacher" }).click();
   await expect(page.getByRole("heading", { name: "Playing as PT teacher" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Teacher endorsement desk" })).toBeVisible();
@@ -153,4 +194,23 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
   await expect(page.getByRole("heading", { name: "Playing as Academy scout" })).toBeVisible();
   await page.getByRole("button", { name: "End guest session" }).click();
   await expect(page.getByRole("button", { name: "Guest Player" })).toBeVisible();
+});
+
+test("desktop reduced-motion landing uses the matching poster within the core budget", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const requests: string[] = [];
+  const transfers: Promise<number>[] = [];
+  page.on("request", (request) => requests.push(new URL(request.url()).pathname));
+  page.on("requestfinished", (request) => transfers.push(request.sizes()
+    .then(({ responseBodySize, responseHeadersSize }) => responseBodySize + responseHeadersSize)));
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(page.locator(".stadium-backdrop")).toHaveAttribute("data-renderer", "fallback");
+  await expect(page.locator(".stadium-webgl-canvas")).toHaveCount(0);
+  expect(requests).toContain("/images/stadium-poster.webp");
+  expect(requests).not.toContain("/models/stadium.glb");
+  const bytes = (await Promise.all(transfers)).reduce((sum, part) => sum + part, 0);
+  console.log(`Desktop reduced-motion landing transfer: ${bytes} bytes`);
+  expect(bytes).toBeLessThanOrEqual(250 * 1024);
 });

@@ -4,6 +4,7 @@ export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const dev = process.env.NODE_ENV === "development";
   const path = request.nextUrl.pathname;
+  const staticModel = path === "/models/stadium.glb";
   const staticOffline = path.startsWith("/offline/") || path === "/sw.js";
   const policy = [
     "default-src 'self'",
@@ -17,7 +18,7 @@ export function proxy(request: NextRequest) {
   forwarded.set("content-security-policy", policy);
   const response = NextResponse.next({ request: { headers: forwarded } });
   response.headers.set("Content-Security-Policy", policy);
-  response.headers.set("Cache-Control", staticOffline ? "public, max-age=0, must-revalidate" : "private, no-store");
+  response.headers.set("Cache-Control", staticModel ? "public, max-age=86400, must-revalidate" : staticOffline ? "public, max-age=0, must-revalidate" : "private, no-store");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "no-referrer");
   const camera = path === "/capture" ? "self" : "";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { personas, personaDetails, type DemoSession, type Persona } from "@/contracts/demo";
 import { setContext } from "@/features/offline";
@@ -64,11 +64,12 @@ function useDemoActions(initialSession: DemoSession | null) {
   return { hydrated, session, busy, message, select, close, launch, run };
 }
 
-export function MatchdayControls({ initialSession }: { initialSession: DemoSession }) {
+export function MatchdayControls({ initialSession, children }: { initialSession: DemoSession; children: ReactNode }) {
   const { hydrated, session, busy, message, select, close, run } = useDemoActions(initialSession);
   return <details className="matchday-switch">
     <summary><strong>{personaDetails[initialSession.persona].label}</strong><span>Switch or sign out</span></summary>
     <div>
+      {children}
       {personas.filter((persona) => persona !== session?.persona).map((persona) => (
         <button key={persona} type="button" className="text-button" disabled={!hydrated || busy}
           onClick={() => void run(() => select(persona))}>Switch to {personaDetails[persona].label}</button>
