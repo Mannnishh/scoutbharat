@@ -20,7 +20,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const session = await resolveDemoSession(requestHeaders).catch(() => null);
   const member = session ? null : await resolveMemberSession(requestHeaders).catch(() => null);
   const accountRole = member?.role === "player_guardian" ? "Player / Guardian"
-    : member?.role === "coach_teacher" ? "Coach account" : "Scout account";
+    : member?.role === "coach_teacher" ? "Coach / PT Teacher" : "Academy Scout";
   return (
     <html lang="en">
       <body>
@@ -28,7 +28,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <header className="site-header">
           <div className="shell nav">
             <a className="wordmark" href="/" aria-label="ScoutBharat home"><span aria-hidden="true" />ScoutBharat</a>
-            <SiteNavigation accountLabel={member ? accountRole : "Sign In / Join Free"}
+            <SiteNavigation accountLabel={member?.name ?? "Sign In / Join Free"}
+              accountAriaLabel={member ? `${member.name} — ${accountRole} account` : undefined}
+              signedIn={!!(member || session)}
               workspace={session ? <MatchdayNav session={session.projection} /> : undefined} />
           </div>
         </header>

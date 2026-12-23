@@ -29,7 +29,7 @@ body {
 :focus-visible { outline: 3px solid var(--color-dry-earth); outline-offset: 4px; }
 .skip-link { position: absolute; inset: .5rem auto auto .5rem; z-index: 2; padding: .6rem; background: var(--color-floodlight); color: var(--color-pitch); }
 .skip-link:not(:focus) { clip-path: inset(50%); }
-.demo-layout { display: grid; gap: 2rem; padding-block: clamp(2.5rem, 8vw, 6rem); }
+.demo-layout { display: grid; gap: 2rem; align-items: start; padding-block: clamp(2.5rem, 8vw, 6rem); }
 .demo-copy h1 { font-size: clamp(3rem, 8vw, 6.25rem); font-weight: 800; line-height: .97; letter-spacing: -.075em; }
 .demo-copy > p { max-width: 34rem; margin: 1.35rem 0; color: var(--color-touchline); font-size: 1.08rem; }
 .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: .65rem 1rem;
@@ -45,8 +45,8 @@ body {
 .launcher { margin-top: 1.5rem; }
 .launcher-status { min-height: 1.55em; margin-top: .85rem; }
 .persona-list { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1rem .5rem; }
-.text-button { min-height: 44px; text-decoration: none; color: var(--color-floodlight); }
-.fixture { align-self: start; background: var(--color-dugout); padding: clamp(1rem, 4vw, 2rem); border-top: 3px solid var(--color-floodlight); }
+.text-button { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--color-floodlight); }
+.fixture { align-self: start; }
 .fixture-kind { color: var(--color-dry-earth); font-size: .9rem; }
 .fixture h2 { font-size: 2rem; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.05em; }
 .fixture h2 span { color: var(--color-touchline); font-size: 1.1rem; letter-spacing: normal; }
@@ -64,7 +64,7 @@ body {
   text-decoration: none; }
 
 @media (min-width: 48rem) {
-  .demo-layout { grid-template-columns: 1.2fr .8fr; }
+  .demo-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .capture-layout { max-width: 45rem; padding-block: 2.5rem; }
@@ -138,6 +138,8 @@ body {
 .nav-entry { display: inline-flex; align-items: center; min-height: 44px; padding: .25rem .85rem; border-radius: .25rem;
   color: var(--color-pitch); background: var(--color-floodlight); font-size: .9rem; font-weight: 700; }
 .nav-entry:hover { background: var(--color-chalk); }
+.nav-entry { max-width: min(13rem, 100%); min-width: 0; }
+.nav-entry span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wordmark { font: 800 1.7rem/1 "Barlow Condensed", sans-serif; }
 .nav-toggle { display: none; }
 .matchday { display: grid; gap: .15rem; border-bottom: 1px solid var(--line); padding-bottom: .45rem; }
@@ -161,7 +163,7 @@ h1, .section-tag, .card-rating, .card-stats dd, .position-shield { font-family: 
 .card-stat-bar { display: block; width: 100%; height: .23rem; margin-top: .35rem; }
 .card-stat-bar rect:first-child { fill: #d9f3c41c; }
 .card-stat-bar rect:last-child { fill: var(--color-floodlight); transform-origin: left; animation: fill-stat 250ms cubic-bezier(.2,.75,.2,1) both; }
-.dugout, .player-card { background: #131b17; border: 1px solid var(--line); border-radius: .3rem; }
+.player-card { background: #131b17; border: 1px solid var(--line); border-radius: .3rem; }
 .player-depth { width: min(100%, 21rem); justify-self: center; min-width: 0; }
 .player-card { min-width: 0; padding: clamp(.9rem, 2vw, 1.4rem); overflow: hidden; background: #0f1512; }
 .card-mast, .card-field, .card-identity h3 { display: flex; align-items: center; justify-content: space-between; gap: .2rem .5rem; flex-wrap: wrap; }
@@ -192,7 +194,9 @@ h1, .section-tag, .card-rating, .card-stats dd, .position-shield { font-family: 
 .tactical-portal dd { color: var(--color-touchline); font-weight: 400; }
 .studio-grid, .studio-scoreboard, .passport-grid, .builder-grid { display: grid; gap: 1rem; min-width: 0; }
 .builder-grid { align-items: start; margin-block: 1rem; }
-.capture-panel, .telemetry, .builder-grid form { padding: clamp(.7rem, 2.7vw, 1.35rem); }
+.capture-panel, .telemetry { padding: clamp(.7rem, 2.7vw, 1.35rem); }
+.builder-grid .workflow-form { max-width: none; width: 100%; }
+.builder-grid > .player-depth { width: 100%; justify-self: stretch; }
 .capture-panel { margin-block-start: .9rem; }
 .studio-preview { min-width: 0; margin-block-start: .9rem; }
 .studio-scoreboard { margin-block-start: .8rem; }
@@ -219,11 +223,11 @@ h1, .section-tag, .card-rating, .card-stats dd, .position-shield { font-family: 
 .passport-grid .benchmark-radar, .studio-scoreboard .benchmark-radar { margin-top: 0; min-width: 0; }
 .provenance, .consent-controls, .squad-vote { margin-block-start: 1rem; }
 .provenance summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--color-floodlight); }
-.squad-vote { padding: .75rem; }
 .score-strip meter { width: 100%; accent-color: var(--color-floodlight); }
 .score-strip dd { display: flex; gap: .25rem; flex-wrap: wrap; align-items: center; }
 .scout-cards { display: grid; gap: 1rem; margin-block: .8rem; }
-.scout-cards > li { padding: clamp(.75rem, 2vw, 1.4rem); }
+.scout-cards > li { display: grid; gap: .85rem; align-content: start; }
+.scout-cards .score-strip, .scout-cards .workflow-links { margin: 0; }
 .scout-cards .player-depth { margin-inline: auto; }
 .match-timeline { display: grid; gap: .7rem; margin-top: .65rem; }
 .match-timeline > li { position: relative; border: 0; border-inline-start: 1px solid #d9f3c444; border-radius: .8rem; padding: 1.1rem clamp(.85rem, 3vw, 1.6rem); background: var(--color-dugout); border: 1px solid var(--line); border-radius: .25rem; }
@@ -322,8 +326,29 @@ h1, .section-tag, .card-rating, .card-stats dd, .position-shield { font-family: 
 .footer { border-top: 3px solid var(--color-floodlight); }
 .footer section { min-width: 0; }
 .footer a:hover { color: var(--color-chalk); }
-.fixture { border-top: 3px solid var(--color-floodlight); }
-.radar-filters, .radar-layout > .workflow-form { padding: 1rem; background: #131b17; border: 1px solid var(--line); border-radius: .25rem; }
+.fixture, .dugout, .practice-callout, .radar-filters, .workflow-form {
+  background: var(--color-dugout); border: 1px solid var(--line); border-radius: .35rem;
+  padding: clamp(1.1rem, 2.5vw, 1.75rem); min-width: 0; align-items: start;
+}
+.workflow-list > .dugout { border: 1px solid var(--line); padding: clamp(1.1rem, 2.5vw, 1.75rem); }
+.demo-copy > .workflow-form { width: 100%; max-width: none; }
+.practice-callout { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .85rem 1.25rem; }
+.practice-callout p { flex: 1 1 16rem; color: var(--color-chalk); }
+.practice-callout .workflow-links { margin: 0; }
+.account-details > p { overflow-wrap: anywhere; }
+.account-details .fixture { display: grid; gap: .75rem; }
+.account-actions { align-items: flex-start; margin-top: 1rem; gap: .65rem; }
+.account-quick-actions ul { display: grid; gap: 1rem; margin-top: 1rem; }
+.account-quick-actions li { display: grid; gap: .35rem; border-top: 1px solid var(--line); padding-top: .9rem; }
+.account-quick-actions li p { color: var(--color-touchline); }
+.capture-heading-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem 1.5rem; }
+.capture-heading-row > div { min-width: 0; flex: 1 1 24rem; }
+.capture-heading-row > .button { align-self: center; }
+.scout-layout .workflow-form label.capture-check { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding-block: 0; }
+.scout-layout .workflow-form input[type="checkbox"] { width: 1rem; height: 44px; flex-shrink: 0; }
+.trial-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .65rem; margin-bottom: .45rem; }
+.match-timeline .trial-heading h2 { margin: 0; }
+.sample-listing { display: inline-block; white-space: nowrap; font-size: .78rem; padding: .18rem .5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--color-floodlight); }
 .match-timeline > li h2 { font: 800 clamp(1.5rem, 3vw, 2.2rem)/1 "Barlow Condensed", sans-serif; margin-bottom: .45rem; }
 .match-timeline > li p { color: var(--color-touchline); }
 .card-mast { font-size: .8rem; }

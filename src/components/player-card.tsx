@@ -11,8 +11,8 @@ export function TrustShield({ tier }: { tier: TrustTier }) {
   return <span className="trust-shield" data-tier={tier}>{confidence[tier]}</span>;
 }
 
-export function PlayerCard({ initials, bracket, position, hub, scores = [], compact = false }: {
-  initials: string; bracket: string; position: string; hub: string; scores?: CardScore[]; compact?: boolean;
+export function PlayerCard({ initials, bracket, position, hub, scores = [], compact = false, illustrative = false }: {
+  initials: string; bracket: string; position: string; hub: string; scores?: CardScore[]; compact?: boolean; illustrative?: boolean;
 }) {
   const measured = scores.filter((score) => score.tier !== "flagged_retest" && score.percentile !== null);
   const overall = measured.length ? Math.round(measured.reduce((total, score) => total + (score.percentile ?? 0), 0) / measured.length) : null;
@@ -42,7 +42,7 @@ export function PlayerCard({ initials, bracket, position, hub, scores = [], comp
           </svg>}
         </div>;
       })}</dl>
-      {tier ? <TrustShield tier={tier} /> : <span className="trust-shield">Awaiting capture</span>}
+      {illustrative ? <span className="trust-shield">Illustrative scores</span> : tier ? <TrustShield tier={tier} /> : <span className="trust-shield">Awaiting capture</span>}
     </div>
   </article>;
 }

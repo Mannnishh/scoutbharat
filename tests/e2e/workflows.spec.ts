@@ -14,6 +14,18 @@ test("filters Radar, denies foreign access, prints A4, and completes the visible
   await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("link", { name: "Scout Radar" }).click();
   await expect(page.getByRole("heading", { name: "Scout Radar" })).toBeVisible();
+  for (const width of [320, 360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const undersized = await page.locator("main").evaluate((main) => Array.from(main.querySelectorAll<HTMLElement>("a[href],button,input,select,textarea,summary"))
+      .filter((control) => control.getClientRects().length && getComputedStyle(control).visibility === "visible"
+        && !(control.matches("a") && control.closest("p")) && control.getBoundingClientRect().height < 44)
+      .map((control) => control.textContent?.trim() || control.getAttribute("name") || control.tagName));
+    expect(undersized).toEqual([]);
+    const underlined = await page.locator(".button:visible, .nav-entry:visible, .nav-link:visible").evaluateAll((controls) => controls.filter((control) => getComputedStyle(control).textDecorationLine !== "none").map((control) => control.textContent));
+    expect(underlined).toEqual([]);
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole("combobox", { name: "State", exact: true }).selectOption("MN");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(/state=MN/);
