@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { PlayerCard } from "./player-card";
 import { useHydrated } from "./use-hydrated";
 import { sampleProfiles as districts } from "@/domain/sample-profiles";
+import type { Persona } from "@/contracts/demo";
 
 const WebGLStadium = dynamic(() => import("./stadium/stadium-webgl").catch(() => ({ default: () => null })), { ssr: false });
 const chapters = ["home", "drills", "trials", "radar", "end"] as const;
@@ -33,7 +34,9 @@ function PassportRating({ district }: { district: (typeof districts)[number] }) 
   </div>;
 }
 
-export function StadiumShowcase() {
+type Viewer = { mode: "signed-out" } | { mode: "member"; firstName?: string } | { mode: "guest"; persona: Persona };
+
+export function StadiumShowcase({ viewer }: { viewer: Viewer }) {
   const ready = useHydrated();
   const [activeDistrict, setActiveDistrict] = useState(0);
   const activeHub = useRef(0);
@@ -45,6 +48,14 @@ export function StadiumShowcase() {
   const story = useRef<HTMLDivElement>(null);
   const indicator = useRef<HTMLDivElement>(null);
   const district = districts[activeDistrict];
+  const signedOut = viewer.mode === "signed-out";
+  const guest = viewer.mode === "guest";
+  const scout = guest && viewer.persona === "scout";
+  const primaryHref = signedOut ? "/demo" : scout ? "/scout" : "/capture";
+  const primaryLabel = signedOut ? "Explore Guest Pass" : scout ? "Enter Scout Radar" : "Enter Drill Arena";
+  const accountHref = guest ? "/demo" : "/join";
+  const accountLabel = signedOut ? "Join free" : guest ? "Open Workspace" : "My Account";
+  const endLabel = signedOut ? "Join" : guest ? "Workspace" : "Account";
 
   useEffect(() => {
     const root = story.current;
@@ -119,13 +130,13 @@ export function StadiumShowcase() {
       <div className="vig" />
     </div>
     <nav className="stadium-progress-rail" aria-label="Chapter progress">
-      {chapters.map((id, index) => <a key={id} href={`#${id}`} aria-current={activeChapter === id ? "location" : undefined}><span className="sr-only">{chapterLabels[index]}</span><span aria-hidden="true" /></a>)}
+      {chapters.map((id, index) => <a key={id} href={`#${id}`} aria-current={activeChapter === id ? "location" : undefined}><span className="sr-only">{id === "end" ? endLabel : chapterLabels[index]}</span><span aria-hidden="true" /></a>)}
     </nav>
     <div className="stadium-content">
 
     <section className="stadium-chapter stadium-home" id="home" aria-labelledby="stadium-title">
       <div className="stadium-copy">
-        <p className="hero-kicker">Grassroots football · India</p>
+        <p className="hero-kicker">{viewer.mode === "member" ? `Welcome back${viewer.firstName ? `, ${viewer.firstName}` : ""}` : "Grassroots football · India"}</p>
         <h1 id="stadium-title">
           <span className="stadium-line"><span>Every</span></span>{" "}
           <span className="stadium-line"><span>ground</span></span>{" "}
@@ -133,12 +144,12 @@ export function StadiumShowcase() {
         </h1>
         <p className="stadium-lede">A football passport for players on every pitch, from school grounds to district trials.</p>
         <div className="stadium-cta">
-          <a className="button button-primary" href="/demo">Explore Guest Pass</a>
-          <a className="button button-persona" href="/join">Join free</a>
+          <a className="button button-primary" href={primaryHref}>{primaryLabel}</a>
+          <a className="button button-persona" href={accountHref}>{accountLabel}</a>
           <a className="stadium-text-link" href="/trials">Browse Open Trials</a>
         </div>
         <nav className="stadium-chapter-nav" aria-label="Landing chapters">
-          <a href="#drills">Drills</a><a href="#trials">Districts</a><a href="#radar">Passport</a><a href="#end">Join</a>
+          <a href="#drills">Drills</a><a href="#trials">Districts</a><a href="#radar">Passport</a><a href="#end">{endLabel}</a>
         </nav>
       </div>
     </section>
@@ -189,8 +200,8 @@ export function StadiumShowcase() {
     <section className="stadium-chapter stadium-end" id="end" aria-labelledby="stadium-end">
       <div className="stadium-copy">
         <h2 id="stadium-end">Your pitch<br />is waiting.</h2>
-        <p className="stadium-lede">Create your free player passport.</p>
-        <a href="/join" className="button button-primary">Join free</a>
+        <p className="stadium-lede">{signedOut ? "Create your free player passport." : guest ? "Return to your guest workspace." : "Manage your account and keep practising."}</p>
+        <a href={accountHref} className="button button-primary">{accountLabel}</a>
       </div>
     </section>
     </div>

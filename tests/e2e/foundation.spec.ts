@@ -147,7 +147,10 @@ test("the launcher starts, switches and signs out of a synthetic workspace", asy
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.getByRole("button", { name: "Menu" }).click();
-  await page.getByRole("navigation", { name: "Account access" }).getByRole("link", { name: "Guest Pass", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Account access" }).getByRole("link", { name: "Guest Pass", exact: true })).toHaveCount(0);
+  await expect(page.locator("#home").getByRole("link", { name: "Enter Drill Arena" })).toHaveAttribute("href", "/capture");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator("#home").getByRole("link", { name: "Open Workspace" }).click();
   const builder = page.getByRole("form", { name: "Synthetic player card builder" });
   await builder.getByLabel("Fictional initials").selectOption("T.R.");
   await builder.getByLabel("Age bracket").selectOption("U-19");

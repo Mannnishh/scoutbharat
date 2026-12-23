@@ -38,7 +38,9 @@ export default async function TrialsPage({ searchParams }: { searchParams: Promi
       </form>
       <section aria-label="Upcoming district trials">
         {actor && canPostTrial(actor) && <OpenTrialForm csrfToken={actor.csrfToken} />}
-        {!actor && <p><Link href="/join">Sign in or get a Guest Pass</Link> to apply with a player profile.</p>}
+        {!actor && <aside className="practice-callout"><p>Sign in or get a Guest Pass to apply with a player profile.</p>
+          <div className="workflow-links"><Link className="button button-primary" href="/demo">Guest Pass</Link>
+            <Link className="button button-persona" href="/join">Sign in</Link></div></aside>}
         {actor?.role === "player_guardian" && !applicant?.hasConsent && <p>Active guardian consent is required to apply.</p>}
         {!result.success ? <p>Choose a valid state, age bracket and position.</p>
           : trials.length === 0 && <p>No upcoming trials match these filters.</p>}
@@ -47,7 +49,7 @@ export default async function TrialsPage({ searchParams }: { searchParams: Promi
             const hub = hubs.find(({ code }) => code === trial.hub);
             const eligible = applicant?.hasConsent && applicant.bracket === trial.bracket && applicant.position === trial.position;
             return <li key={trial.id}>
-              <h2>{hub?.city} {trialFormatNames[trial.format]}{trial.sample && <span className="section-tag"> · Sample listing</span>}</h2>
+              <div className="trial-heading"><h2>{hub?.city} {trialFormatNames[trial.format]}</h2>{trial.sample && <span className="sample-listing">Sample listing</span>}</div>
               <p>{hub?.name} · {trial.bracket} · {trial.position}</p>
               <p><time dateTime={new Date(trial.startsAt).toISOString()}>{dateFormat.format(trial.startsAt)} IST</time></p>
               {actor && eligible && (applicant.applied.has(trial.id) ? <p>Application saved.</p>

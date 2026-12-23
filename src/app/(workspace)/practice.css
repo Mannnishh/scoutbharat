@@ -1,5 +1,3 @@
-.practice-callout { display: flex; flex-wrap: wrap; gap: .85rem 1.25rem; align-items: center; justify-content: space-between; padding: 1rem; border: 1px solid var(--line); border-inline-start: 3px solid var(--color-floodlight); border-radius: .25rem; background: var(--color-dugout); }
-.practice-callout p { flex: 1 1 16rem; color: var(--color-chalk); }
 .practice-lab { min-width: 0; display: grid; gap: 1.15rem; }
 .practice-lab h2 { font: 800 clamp(1.9rem, 4vw, 3rem)/.95 "Barlow Condensed", sans-serif; }
 .practice-lab h3 { font: 800 1.5rem/1 "Barlow Condensed", sans-serif; }
@@ -41,5 +39,5 @@
 .sample-scout .scout-cards > li { min-width: 0; }
 .sample-scout .score-strip dd { color: var(--color-floodlight); }
 @media (min-width: 40rem) { .practice-settings { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@media (max-width: 39.99rem) { .practice-entry .practice-callout { padding: .75rem; gap: .5rem; }.practice-lab { gap: .75rem; }.practice-lab h2 { font-size: 1.7rem; }.practice-panel { gap: .6rem; } }
+@media (max-width: 39.99rem) { .practice-entry .practice-callout { gap: .5rem; }.practice-lab { gap: .75rem; }.practice-lab h2 { font-size: 1.7rem; }.practice-panel { gap: .6rem; } }
 @media (min-width: 65rem) { .practice-grid:has(.live-camera) { grid-template-columns: minmax(0,1fr) minmax(0,1.05fr); } }

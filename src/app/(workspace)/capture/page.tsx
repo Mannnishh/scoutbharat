@@ -26,11 +26,12 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
   const guidedAvailable = Boolean(actor && passport && consent?.captureAllowed);
   return (
     <div className={`shell capture-layout studio-layout${guidedAvailable ? "" : " practice-entry"}`}>
-      <header className="workflow-heading"><p className="section-tag">Drill studio</p><h1>Capture a drill</h1>
-        <p>{guidedAvailable ? "Time your own practice on this device, use the adult camera preview, or run a guided benchmark simulation in a Guest Player workspace." : "Time real practice on this device."}</p></header>
+      <header className="workflow-heading"><div className="capture-heading-row"><div><p className="section-tag">Drill studio</p><h1>Capture a drill</h1>
+        <p>{guidedAvailable ? "Time your own practice on this device, use the adult camera preview, or run a guided benchmark simulation in a Guest Player workspace." : "Time real practice on this device."}</p></div>
+        {passport && guidedAvailable && <a className="button button-persona" href={`/passports/${passport.id}`}>Open sample passport</a>}
+      </div></header>
       {actor && passport && consent?.captureAllowed ? (
         <>
-          <a className="button button-persona" href={`/passports/${passport.id}`}>Open sample passport</a>
           <DrillModes key={passport.id} expiresAt={actor.projection.expiresAt}>
           <CaptureSimulator csrfToken={actor.projection.csrfToken} scores={passport.scores}
             player={{ initials: passport.initials, bracket: passport.ageBand, position: passport.position,

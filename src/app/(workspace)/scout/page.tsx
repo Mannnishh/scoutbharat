@@ -49,7 +49,7 @@ export default async function ScoutPage({ searchParams }: { searchParams: Promis
         <label className="capture-check"><input type="checkbox" name="lowerConfidence" value="yes"
           defaultChecked={filters.lowerConfidence === "yes"} /> Include lower-confidence evidence</label>
         <button className="button button-primary" type="submit">Apply filters</button>
-        <Link href="/scout">Reset filters</Link>
+        <Link className="text-button" href="/scout">Reset filters</Link>
       </Form>
       <section aria-label="Scout results">
         <h2>{referenceHeading}</h2>
@@ -62,8 +62,8 @@ export default async function ScoutPage({ searchParams }: { searchParams: Promis
             <dt>{drillLabels[score.drill]}</dt><dd>P{Math.round(score.percentile)} <TrustShield tier={score.tier} /></dd>
             <meter min={0} max={100} value={score.percentile} aria-label={drillLabels[score.drill] + " percentile"} />
           </div>)}</dl>
-          <div className="workflow-links"><Link href={`/passports/${player.id}`}>Open passport</Link>
-            <Link href={`/dossiers/${player.id}/print`}>Open dossier</Link></div>
+          <div className="workflow-links"><Link className="button button-persona" href={`/passports/${player.id}`}>Open passport</Link>
+            <Link className="button button-persona" href={`/dossiers/${player.id}/print`}>Open dossier</Link></div>
           <InviteForm profileId={player.id} csrfToken={actor.csrfToken} />
         </li>)}</ul>
         {page.nextCursor && <Link className="button button-persona" href={`/scout?${next}`}>Next prospects</Link>}
