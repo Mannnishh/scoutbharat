@@ -44,10 +44,11 @@ test("the lean landing keeps its navigation and passport accessible with reduced
   console.log(`Landing transfer with reduced motion: ${landingBytes} bytes`);
   expect(requested.filter((url) => url.endsWith(".woff2"))).toHaveLength(2);
   expect(requested).toContain("/images/stadium-poster-mobile.webp");
+  expect(requested).toContain("/images/logo-mark.webp");
   expect(requested).not.toContain("/models/stadium.glb");
   await expect(page.locator(".stadium-webgl-canvas")).toHaveCount(0);
   expect(requested).not.toContain("/textures/turf.jpg");
-  expect(landingBytes).toBeLessThanOrEqual(250 * 1024);
+  expect(landingBytes).toBeLessThanOrEqual(260 * 1024);
   for (const link of await page.locator(".button, .nav-entry, .nav-link").all()) {
     await expect(link).toHaveCSS("text-decoration-line", "none");
     if (await link.isVisible()) {
@@ -215,5 +216,5 @@ test("desktop reduced-motion landing uses the matching poster within the core bu
   expect(requests).not.toContain("/models/stadium.glb");
   const bytes = (await Promise.all(transfers)).reduce((sum, part) => sum + part, 0);
   console.log(`Desktop reduced-motion landing transfer: ${bytes} bytes`);
-  expect(bytes).toBeLessThanOrEqual(250 * 1024);
+  expect(bytes).toBeLessThanOrEqual(260 * 1024);
 });
