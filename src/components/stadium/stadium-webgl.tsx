@@ -9,6 +9,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { matchBallMaterial } from "./stadium-materials";
+import { createGrass } from "./stadium-grass";
 
 const shots = [
   { eye: [.30, .035, .20], target: [-.055, .055, .065], ballRelative: true, scale: 3.5 },
@@ -64,11 +65,16 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
     let environment: ReturnType<PMREMGenerator["fromScene"]> | undefined;
     let model: Group | undefined;
     let mixer: AnimationMixer | undefined;
+    let grass: ReturnType<typeof createGrass> | undefined;
     let ball: Object3D | undefined;
     let ballRadius = 0;
     let modelScale = 1;
     let groundY = 0;
     let artisticScale = shots[0].scale;
+    let height3d = 0;
+    let lift3d = 0;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const story = element.closest(".stadium-story");
     const ballPosition = new Vector3();
     const authoredScale = new Vector3();
     const authoredPosition = new Vector3();
@@ -76,10 +82,13 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
     scene.add(matchBall);
     const contact = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
       transparent: true, depthWrite: false,
+      uniforms: { uOpacity: { value: .94 } },
       vertexShader: "varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: "varying vec2 vUv; void main(){float r=length(vUv-.5)*2.;gl_FragColor=vec4(0.025,0.035,0.025,.72*(1.-smoothstep(.16,1.,r)));}",
+      fragmentShader: "uniform float uOpacity; varying vec2 vUv; void main(){float r=length(vUv-.5)*2.;gl_FragColor=vec4(.012,.018,.014,uOpacity*(1.-smoothstep(.28,1.,r)));}",
     }));
     contact.rotation.x = -Math.PI / 2;
+    // Blend after the authored pitch markings, while retaining depth testing.
+    contact.renderOrder = 2;
     scene.add(contact);
     let frame = 0;
     let last = 0;
@@ -115,6 +124,12 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
       contact.material.dispose();
       matchBall.geometry.dispose();
       matchBall.material.dispose();
+      if (grass) {
+        grass.dispose();
+        grass.geometry.dispose();
+        grass.material.dispose();
+      }
+      window.removeEventListener("pointerdown", kick);
       key.shadow.dispose();
       environment?.dispose();
       renderer?.dispose();
@@ -134,6 +149,7 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(devicePixelRatio || 1, width < 768 ? 1.5 : 2));
       renderer.setSize(width, height, false);
+      if (grass) grass.count = width < 768 ? 600 : 1800;
     }
 
     function render(now: number) {
@@ -160,11 +176,28 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
       ball.position.y += (groundY + ballRadius * artisticScale - ballPosition.y) / modelScale;
       ball.getWorldPosition(ballPosition);
       matchBall.position.copy(ballPosition);
+      // The camera follows the grounded animation, so the kick reads against the pitch.
+      if (height3d > 0 || lift3d > 0) {
+        const step = Math.min(dt, .13);
+        const gravity = 9.81 * modelScale;
+        const impactSpeed = Math.sqrt(lift3d * lift3d + 2 * gravity * height3d);
+        height3d += lift3d * step - gravity * step * step / 2;
+        lift3d -= gravity * step;
+        if (height3d <= 0) {
+          height3d = 0;
+          lift3d = impactSpeed * .55 > .04 ? impactSpeed * .55 : 0;
+          if (lift3d === 0) element!.dataset.ballBouncing = "false";
+        }
+      }
+      matchBall.position.y += height3d;
       ball.getWorldQuaternion(matchBall.quaternion);
       matchBall.scale.setScalar(ballRadius * artisticScale);
       // Keep the soft contact patch on the authored turf, below the ball.
-      contact.position.set(ballPosition.x, groundY + .0007, ballPosition.z);
-      contact.scale.setScalar(ballRadius * artisticScale * 4.4);
+      const shadowLift = Math.min(1, height3d / (ballRadius * artisticScale * 2));
+      // The GLB's center marking rises 18 mm above the turf in model metres.
+      contact.position.set(ballPosition.x, groundY + .021 * modelScale, ballPosition.z);
+      contact.scale.setScalar(ballRadius * artisticScale * (4.8 + .6 * shadowLift));
+      contact.material.uniforms.uOpacity.value = .94 - .34 * shadowLift;
       desiredEye.lerpVectors(a.eye, b.eye, blend);
       desiredTarget.lerpVectors(a.target, b.target, blend);
       const tracking = MathUtils.lerp(Number(a.ballRelative), Number(b.ballRelative), blend);
@@ -205,6 +238,7 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
       camera.updateMatrixWorld();
       matchBall.material.uniforms.uKey.value.copy(key.position).transformDirection(camera.matrixWorldInverse);
       matchBall.material.uniforms.uFill.value.set(.8, .2, .4).transformDirection(camera.matrixWorldInverse);
+      matchBall.material.uniforms.uUp.value.copy(up).transformDirection(camera.matrixWorldInverse);
 
       try {
         renderer.render(scene, camera);
@@ -230,6 +264,18 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
       if (event.pointerType !== "mouse") return;
       pointerX = event.clientX / innerWidth * 2 - 1;
       pointerY = event.clientY / innerHeight * 2 - 1;
+    }
+
+    function kick(event: PointerEvent) {
+      const target = event.target;
+      if (!painted || closed || !visible || document.hidden || motion.matches || !event.isPrimary || event.button !== 0
+        || !(target instanceof Element) || !story?.contains(target)
+        || target.closest('a,button,input,select,textarea,label,summary,article,nav,details,[role="button"],.stadium-copy,.stadium-town-copy,.stadium-rating,.stadium-passport-card,.district-tile')) return;
+      if (height3d > 0 || lift3d > 0) return;
+      // Portrait hero framing leaves limited clearance below the sticky header.
+      const bounceHeight = ballRadius * artisticScale * (aspect < 1 ? .35 : 1.8);
+      lift3d = Math.sqrt(2 * 9.81 * modelScale * bounceHeight);
+      element!.dataset.ballBouncing = "true";
     }
 
     async function load() {
@@ -322,6 +368,8 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
         pitch?.traverse((object) => { if (!turf && object instanceof Mesh) turf = object; });
         if (!turf) throw new Error("Stadium turf missing");
         groundY = new Box3().setFromObject(turf).max.y;
+        grass = createGrass(ball.getWorldPosition(ballPosition), groundY, modelScale);
+        scene.add(grass);
         renderer.shadowMap.needsUpdate = true;
         mixer = new AnimationMixer(model);
         const clip = gltf.animations.find(({ name }) => name === "sports-soccer-ballAction");
@@ -340,6 +388,7 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
     intersection.observe(element.closest(".stadium-story") ?? element);
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", pointer, { passive: true });
+    window.addEventListener("pointerdown", kick, { passive: true });
     document.addEventListener("visibilitychange", resume);
     element.addEventListener("webglcontextlost", fail);
     void load();
@@ -347,6 +396,7 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
       intersection.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", pointer);
+      window.removeEventListener("pointerdown", kick);
       document.removeEventListener("visibilitychange", resume);
       element.removeEventListener("webglcontextlost", fail);
       release();

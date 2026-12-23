@@ -9,6 +9,7 @@ export function matchBallMaterial() {
       uPanels: { value: panelAxes.map(([x, y, z]) => new Vector3(x, y, z).normalize()) },
       uKey: { value: new Vector3() },
       uFill: { value: new Vector3() },
+      uUp: { value: new Vector3() },
     },
     vertexShader: `
       varying vec3 vLocal, vNormal, vView;
@@ -21,7 +22,7 @@ export function matchBallMaterial() {
       }
     `,
     fragmentShader: `
-      uniform vec3 uPanels[12], uKey, uFill;
+      uniform vec3 uPanels[12], uKey, uFill, uUp;
       varying vec3 vLocal, vNormal, vView;
 
       float grain(vec3 point) {
@@ -40,10 +41,16 @@ export function matchBallMaterial() {
         float join = 1. - smoothstep(0., .055, closest - next);
         float edge = smoothstep(.891, .918, closest);
         float seam = max(.9 * join, .8 * edge) * (1. - pentagon);
+        float groove = max(join, 1. - smoothstep(0., .006, abs(closest - .922)));
+        float thread = fract((local.x + local.y - local.z) * 34.);
+        float stitch = (1. - smoothstep(0., .012, abs(closest - next - .07)))
+          * smoothstep(.3, .42, thread) * (1. - smoothstep(.85, 1., thread)) * (1. - pentagon);
         vec3 pebble = floor(local * 160.);
         float detail = 1. - smoothstep(.8, 2.5, length(fwidth(local * 160.)));
         float leather = grain(pebble);
         vec3 normal = normalize(vNormal + .065 * detail * (vec3(leather, grain(pebble + 1.3), grain(pebble + 2.7)) - .5));
+        // Bend the view-space normal into the groove to reveal raised leather edges.
+        normal = normalize(normal - vec3(dFdx(groove), dFdy(groove), 0.) * .45);
         float a = sin(local.x * 5. + sin(local.y * 4. + local.z * 3.) * 1.6);
         float b = sin(local.y * 6. - local.z * 4. + sin(local.x * 3.) * 1.4);
         float c = sin(local.z * 5. + local.x * 4. + sin(local.y * 5.) * 1.5);
@@ -55,7 +62,8 @@ export function matchBallMaterial() {
         float dirt = smoothstep(.56, .78, grain(floor(local * 38.)) * grain(floor(local * 17.) + 3.));
         // The restored pigment swatches are authored in sRGB. Light the leather in linear space.
         colour = sRGBTransferEOTF(vec4(mix(colour, vec3(.36, .31, .23), dirt * .32), 1.)).rgb
-          * (1. - .62 * seam) * mix(1., .94 + .06 * leather, detail);
+          * (1. - .62 * seam) * mix(1., .94 + .06 * leather, detail)
+          * (1. - .35 * stitch);
         vec3 eye = normalize(vView), light = normalize(uKey), fill = normalize(uFill);
         vec3 halfAngle = normalize(light + eye);
         float specular = pow(max(dot(normal, halfAngle), 0.), 106.) * (1. - .4 * seam);
@@ -64,6 +72,11 @@ export function matchBallMaterial() {
           + max(dot(normal, fill), 0.) * vec3(.25, .19, .12))
           + (.86 * specular + .09 * pow(max(dot(normal, halfAngle), 0.), 9.)) * vec3(1., .96, .88)
           + rim * vec3(.75, .85, 1.) * .26;
+        vec3 mirror = reflect(-eye, normal);
+        result += colour * vec3(.05, .17, .06) * max(-dot(normal, uUp), 0.);
+        result += (pow(max(dot(mirror, light), 0.), 160.) * .55
+          + .3 * pow(max(dot(mirror, fill), 0.), 120.)) * vec3(.9, .95, 1.);
+        result *= 1. - .3 * groove * (1. - pentagon);
         gl_FragColor = vec4(result, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

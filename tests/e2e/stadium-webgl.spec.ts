@@ -7,6 +7,15 @@ test("the locally bundled stadium renders WebGL and stays within the enhanced tr
   const errors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    const draw = WebGL2RenderingContext.prototype.drawElementsInstanced;
+    WebGL2RenderingContext.prototype.drawElementsInstanced = function (mode, count, type, offset, instances) {
+      if (this.canvas instanceof HTMLCanvasElement && (instances === 600 || instances === 1800)) {
+        this.canvas.dataset.testGrassInstances = String(instances);
+      }
+      draw.call(this, mode, count, type, offset, instances);
+    };
+  });
   await page.setViewportSize({ width: 1024, height: 768 });
   const transfers: Promise<number>[] = [];
   page.on("requestfinished", (request) => transfers.push(request.sizes()
@@ -21,6 +30,13 @@ test("the locally bundled stadium renders WebGL and stays within the enhanced tr
   const backdrop = page.locator(".stadium-backdrop");
   await expect(backdrop).toHaveAttribute("data-renderer", "webgl", { timeout: 20000 });
   await expect(page.locator(".stadium-webgl-canvas")).toBeInViewport();
+  const canvas = page.locator(".stadium-webgl-canvas");
+  await expect(canvas).toHaveAttribute("data-test-grass-instances", "1800");
+  await page.locator("#home .stadium-cta a").first().dispatchEvent("pointerdown", { isPrimary: true, button: 0, pointerType: "mouse" });
+  await expect(canvas).not.toHaveAttribute("data-ball-bouncing", "true");
+  await page.mouse.click(800, 600);
+  await expect(canvas).toHaveAttribute("data-ball-bouncing", "true");
+  await expect(canvas).toHaveAttribute("data-ball-bouncing", "false", { timeout: 20000 });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const bytes = (await Promise.all(transfers)).reduce((total, transfer) => total + transfer, 0);
   console.log(`Landing transfer with WebGL and stadium GLB: ${bytes} bytes`);
@@ -32,6 +48,7 @@ test("the locally bundled stadium renders WebGL and stays within the enhanced tr
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(backdrop).toHaveAttribute("data-renderer", "webgl");
+    await expect(canvas).toHaveAttribute("data-test-grass-instances", width < 768 ? "600" : "1800");
     await expect(scrim).toHaveCSS("background-color", scrimColor);
     if (width === 390 || width === 1440) {
       for (const panel of [".stadium-town-copy", ".district-tile", ".stadium-rating", ".stadium-passport-card .player-card"]) {
