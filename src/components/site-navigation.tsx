@@ -4,8 +4,8 @@
 import { useState, type ReactNode } from "react";
 import { useHydrated } from "./use-hydrated";
 
-export function SiteNavigation({ accountLabel, accountAriaLabel, signedIn, workspace }: {
-  accountLabel: string; accountAriaLabel?: string; signedIn: boolean; workspace?: ReactNode;
+export function SiteNavigation({ accountLabel, accountHref, accountAriaLabel, signedIn, workspace }: {
+  accountLabel: string; accountHref: "/join" | "/demo"; accountAriaLabel?: string; signedIn: boolean; workspace?: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const ready = useHydrated();
@@ -25,8 +25,8 @@ export function SiteNavigation({ accountLabel, accountAriaLabel, signedIn, works
         <a className="nav-link" href="/scout">Scout Radar</a>
       </nav>
       <nav className="entry-nav" aria-label="Account access">
-        {!signedIn && <a className="nav-link" href="/demo">Guest Pass</a>}
-        {workspace ?? <a className="nav-entry" href="/join" aria-label={accountAriaLabel}><span>{accountLabel}</span></a>}
+        {!signedIn && accountHref !== "/demo" && <a className="nav-link" href="/demo">Guest Pass</a>}
+        {workspace ?? <a className="nav-entry" href={accountHref} aria-label={accountAriaLabel}><span>{accountLabel}</span></a>}
       </nav>
     </div>
   </>;

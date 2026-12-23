@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 import { resolveDemoSession } from "@/server/auth/demo-session";
-import { resolveMemberSession } from "@/server/auth/member-session";
+import { memberAccountsEnabled, resolveMemberSession } from "@/server/auth/member-session";
 import { MatchdayNav } from "@/components/matchday-nav";
 import { HeaderClearance } from "@/components/header-clearance";
 import { SiteNavigation } from "@/components/site-navigation";
@@ -19,6 +19,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const requestHeaders = await headers();
   const session = await resolveDemoSession(requestHeaders).catch(() => null);
   const member = session ? null : await resolveMemberSession(requestHeaders).catch(() => null);
+  const accountHref = memberAccountsEnabled() ? "/join" : "/demo";
   const accountRole = member?.role === "player_guardian" ? "Player / Guardian"
     : member?.role === "coach_teacher" ? "Coach / PT Teacher" : "Academy Scout";
   return (
@@ -27,8 +28,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <a className="skip-link" href="#main">Skip to content</a>
         <header className="site-header">
           <div className="shell nav">
-            <a className="wordmark" href="/" aria-label="ScoutBharat home"><span aria-hidden="true" />ScoutBharat</a>
-            <SiteNavigation accountLabel={member?.name ?? "Sign In / Join Free"}
+            <a className="wordmark" href="/" aria-label="ScoutBharat home">
+              {/* eslint-disable-next-line @next/next/no-img-element -- The prepared local mark needs no image transformation. */}
+              <img src="/images/logo-mark.webp" alt="" width="32" height="32" className="wordmark-mark" />ScoutBharat
+            </a>
+            <SiteNavigation accountLabel={member?.name ?? (accountHref === "/join" ? "Sign In / Join Free" : "Open Guest Pass")}
+              accountHref={accountHref}
               accountAriaLabel={member ? `${member.name} — ${accountRole} account` : undefined}
               signedIn={!!(member || session)}
               workspace={session ? <MatchdayNav session={session.projection} /> : undefined} />
