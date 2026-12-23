@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { PlayerCard } from "./player-card";
 import { useHydrated } from "./use-hydrated";
+import { sampleProfiles as districts } from "@/domain/sample-profiles";
 
 const WebGLStadium = dynamic(() => import("./stadium/stadium-webgl").catch(() => ({ default: () => null })), { ssr: false });
 const chapters = ["home", "drills", "trials", "radar", "end"] as const;
@@ -12,12 +13,6 @@ const metrics = [
   { drill: "sprint20", label: "20 m Sprint", reference: "20 m sprint" },
   { drill: "illinois", label: "Illinois Agility", reference: "Illinois shuttle" },
   { drill: "wall_pass", label: "Wall Pass", reference: "Wall pass" },
-] as const;
-const districts = [
-  { city: "Imphal", state: "Manipur", stateCode: "MN", initials: "L.T.", bracket: "U-17", position: "FWD", label: "forward", scores: [82, 76, 70] },
-  { city: "Malappuram", state: "Kerala", stateCode: "KL", initials: "M.P.", bracket: "U-15", position: "MID", label: "midfielder", scores: [73, 88, 82] },
-  { city: "Margao", state: "Goa", stateCode: "GA", initials: "R.N.", bracket: "U-19", position: "GK", label: "goalkeeper", scores: [80, 72, 83] },
-  { city: "Gumla", state: "Jharkhand", stateCode: "JH", initials: "J.B.", bracket: "U-13", position: "DEF", label: "defender", scores: [75, 81, 69] },
 ] as const;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 

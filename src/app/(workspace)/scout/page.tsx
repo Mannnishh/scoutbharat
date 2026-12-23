@@ -11,11 +11,12 @@ import { hubLabel } from "@/domain/hubs";
 import { resolveWorkspaceIdentity } from "@/server/auth/demo-session";
 import { findProspects } from "@/server/data/scout";
 import { consumeLimit } from "@/server/data/rate-limit";
+import { SampleScoutPreview } from "@/components/sample-scout-preview";
+import "../practice.css";
 
 export default async function ScoutPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const actor = await resolveWorkspaceIdentity(await headers());
-  if (actor?.role !== "verified_scout") return <div className="shell capture-layout"><h1>Scout Radar</h1>
-    <p>Open a scout workspace with a <Link href="/demo">Guest Pass</Link>.</p></div>;
+  if (actor?.role !== "verified_scout") return <SampleScoutPreview />;
   const raw = Object.fromEntries(Object.entries(await searchParams).filter(([, value]) => value !== "" && value !== undefined));
   const parsed = scoutQuery.safeParse(raw);
   const filters = parsed.success ? parsed.data : {};

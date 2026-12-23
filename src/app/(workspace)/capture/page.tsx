@@ -7,6 +7,7 @@ import { resolveDemoSession } from "@/server/auth/demo-session";
 import { ownDemoProfile, readPassport } from "@/server/data/players";
 import { hubLabel } from "@/domain/hubs";
 import { HttpError } from "@/server/data/http";
+import "../practice.css";
 
 export const runtime = "nodejs";
 
@@ -22,13 +23,14 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
     throw error;
   }) : null;
   const consent = passport?.consent;
+  const guidedAvailable = Boolean(actor && passport && consent?.captureAllowed);
   return (
-    <div className="shell capture-layout studio-layout">
+    <div className={`shell capture-layout studio-layout${guidedAvailable ? "" : " practice-entry"}`}>
       <header className="workflow-heading"><p className="section-tag">Drill studio</p><h1>Capture a drill</h1>
-        <p>Practise with the live camera HUD or run a guided benchmark simulation online or offline.</p></header>
+        <p>{guidedAvailable ? "Time your own practice on this device, use the adult camera preview, or run a guided benchmark simulation in a Guest Player workspace." : "Time real practice on this device."}</p></header>
       {actor && passport && consent?.captureAllowed ? (
         <>
-          <a href={`/passports/${passport.id}`}>Open sample passport</a>
+          <a className="button button-persona" href={`/passports/${passport.id}`}>Open sample passport</a>
           <DrillModes key={passport.id} expiresAt={actor.projection.expiresAt}>
           <CaptureSimulator csrfToken={actor.projection.csrfToken} scores={passport.scores}
             player={{ initials: passport.initials, bracket: passport.ageBand, position: passport.position,
@@ -37,7 +39,14 @@ export default async function CapturePage({ searchParams }: { searchParams: Prom
           }} />
           </DrillModes>
         </>
-      ) : <p>{consent ? "Capture consent was withdrawn." : "Open a guardian workspace to capture."} <a href="/demo">Guest Pass</a></p>}
+      ) : <>
+        <aside className="practice-callout">
+          {consent && <p>Capture consent was withdrawn.</p>}
+          <p>Practice right away on this device, or launch a Guest Player to test guided offline sync and passports.</p>
+          <a className="button button-primary" href="/demo">Start Guest Player</a>
+        </aside>
+        <DrillModes key={actor ? `${actor.projection.workspaceId}-${actor.projection.persona}` : "visitor"} expiresAt={actor?.projection.expiresAt} />
+      </>}
     </div>
   );
 }
