@@ -129,31 +129,35 @@ export function StadiumShowcase() {
     <div className="stadium-content">
 
     <section className="stadium-chapter stadium-home" id="home" aria-labelledby="stadium-title">
-      <p className="hero-kicker">Grassroots football · India</p>
-      <h1 id="stadium-title">
-        <span className="stadium-line"><span>Every</span></span>{" "}
-        <span className="stadium-line"><span>ground</span></span>{" "}
-        <span className="stadium-line"><span>has talent.</span></span>
-      </h1>
-      <p className="stadium-lede">A football passport for players on every pitch, from school grounds to district trials.</p>
-      <div className="stadium-cta">
-        <a className="button button-primary" href="/demo">Explore Guest Pass</a>
-        <a className="button button-persona" href="/join">Join free</a>
-        <a className="stadium-text-link" href="/trials">Browse Open Trials</a>
+      <div className="stadium-copy">
+        <p className="hero-kicker">Grassroots football · India</p>
+        <h1 id="stadium-title">
+          <span className="stadium-line"><span>Every</span></span>{" "}
+          <span className="stadium-line"><span>ground</span></span>{" "}
+          <span className="stadium-line"><span>has talent.</span></span>
+        </h1>
+        <p className="stadium-lede">A football passport for players on every pitch, from school grounds to district trials.</p>
+        <div className="stadium-cta">
+          <a className="button button-primary" href="/demo">Explore Guest Pass</a>
+          <a className="button button-persona" href="/join">Join free</a>
+          <a className="stadium-text-link" href="/trials">Browse Open Trials</a>
+        </div>
+        <nav className="stadium-chapter-nav" aria-label="Landing chapters">
+          <a href="#drills">Drills</a><a href="#trials">Districts</a><a href="#radar">Passport</a><a href="#end">Join</a>
+        </nav>
       </div>
-      <nav className="stadium-chapter-nav" aria-label="Landing chapters">
-        <a href="#drills">Drills</a><a href="#trials">Districts</a><a href="#radar">Passport</a><a href="#end">Join</a>
-      </nav>
     </section>
 
     <section className="stadium-chapter stadium-drills" id="drills" aria-labelledby="stadium-drills">
-      <h2 id="stadium-drills">Train<br />where<br />you are.</h2>
-      <p className="stadium-lede">Practise with your camera on device or run a guided simulation on any ground.</p>
-      <a href="/capture" className="button button-primary">Enter Drill Arena</a>
-      <aside className="stadium-references" aria-labelledby="references">
-        <h3 id="references">Initial Synthetic Calibration References</h3>
-        <ul>{metrics.map(({ reference }) => <li key={reference}>{reference}</li>)}</ul>
-      </aside>
+      <div className="stadium-copy">
+        <h2 id="stadium-drills">Train<br />where<br />you are.</h2>
+        <p className="stadium-lede">Practise with your camera on device or run a guided simulation on any ground.</p>
+        <a href="/capture" className="button button-primary">Enter Drill Arena</a>
+        <aside className="stadium-references" aria-labelledby="references">
+          <h3 id="references">Initial Synthetic Calibration References</h3>
+          <ul>{metrics.map(({ reference }) => <li key={reference}>{reference}</li>)}</ul>
+        </aside>
+      </div>
     </section>
 
     <section id="trials" className="stadium-chapter stadium-trials" aria-labelledby="stadium-trials">
@@ -188,9 +192,11 @@ export function StadiumShowcase() {
     </section>
 
     <section className="stadium-chapter stadium-end" id="end" aria-labelledby="stadium-end">
-      <h2 id="stadium-end">Your pitch<br />is waiting.</h2>
-      <p className="stadium-lede">Create your free player passport.</p>
-      <a href="/join" className="button button-primary">Join free</a>
+      <div className="stadium-copy">
+        <h2 id="stadium-end">Your pitch<br />is waiting.</h2>
+        <p className="stadium-lede">Create your free player passport.</p>
+        <a href="/join" className="button button-primary">Join free</a>
+      </div>
     </section>
     </div>
   </div>

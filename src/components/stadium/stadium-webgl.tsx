@@ -4,10 +4,11 @@ import { useEffect, useRef, type RefObject } from "react";
 import {
   ACESFilmicToneMapping, AnimationMixer, Box3, Color, DirectionalLight, Group,
   HemisphereLight, MathUtils, Mesh, PCFShadowMap, PerspectiveCamera, PMREMGenerator,
-  Scene, SpotLight, Texture, Vector3, WebGLRenderer, PlaneGeometry, ShaderMaterial, type Material, type Object3D,
+  Scene, SpotLight, Texture, Vector3, WebGLRenderer, PlaneGeometry, ShaderMaterial, SphereGeometry, type Material, type Object3D,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { matchBallMaterial } from "./stadium-materials";
 
 const shots = [
   { eye: [.30, .035, .20], target: [-.055, .055, .065], ballRelative: true, scale: 3.5 },
@@ -49,15 +50,15 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
     const scene = new Scene();
     const camera = new PerspectiveCamera(38, 1, .006, 30);
     const bitmaps = new Set<ImageBitmap>();
-    const key = new DirectionalLight(0xffe3cf, 1.65);
+    const key = new DirectionalLight(0xfff0d6, 1.65);
     key.position.set(-6, 12, 7);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.bias = -.0005;
     Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: .5, far: 30 });
     key.shadow.camera.updateProjectionMatrix();
-    scene.add(key, new HemisphereLight(0xdceaff, 0x243229, .64));
-    scene.background = new Color(0x273341);
+    scene.add(key, new HemisphereLight(0xcbdcf2, 0x243229, .6));
+    scene.background = new Color(0x111923);
 
     let renderer: WebGLRenderer | undefined;
     let environment: ReturnType<PMREMGenerator["fromScene"]> | undefined;
@@ -71,8 +72,8 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
     const ballPosition = new Vector3();
     const authoredScale = new Vector3();
     const authoredPosition = new Vector3();
-    const warm = new Color(0xffe3cf);
-    const hubTones = [new Color(0xffe3cf), new Color(0xffd9b0), new Color(0xffeecf), new Color(0xe3f0ff)];
+    const matchBall = new Mesh(new SphereGeometry(1, 48, 32), matchBallMaterial());
+    scene.add(matchBall);
     const contact = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
       transparent: true, depthWrite: false,
       vertexShader: "varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
@@ -112,6 +113,8 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
       }
       contact.geometry.dispose();
       contact.material.dispose();
+      matchBall.geometry.dispose();
+      matchBall.material.dispose();
       key.shadow.dispose();
       environment?.dispose();
       renderer?.dispose();
@@ -156,6 +159,9 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
       // motion while seating the enlarged sphere on the actual grass surface.
       ball.position.y += (groundY + ballRadius * artisticScale - ballPosition.y) / modelScale;
       ball.getWorldPosition(ballPosition);
+      matchBall.position.copy(ballPosition);
+      ball.getWorldQuaternion(matchBall.quaternion);
+      matchBall.scale.setScalar(ballRadius * artisticScale);
       // Keep the soft contact patch on the authored turf, below the ball.
       contact.position.set(ballPosition.x, groundY + .0007, ballPosition.z);
       contact.scale.setScalar(ballRadius * artisticScale * 4.4);
@@ -167,12 +173,9 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
       const heroWeight = 1 - MathUtils.smoothstep(position, .5, 1);
       const trialWeight = Math.max(0, 1 - Math.abs(position - 2.4) / .9);
       const radarWeight = Math.max(0, 1 - Math.abs(position - 3.4) / .7);
-      const hubWeight = Math.max(trialWeight, radarWeight);
       const hubShift = (hub.current - 1.5);
       desiredEye.x += hubShift * .48 * trialWeight + hubShift * .045 * radarWeight;
       desiredTarget.z += hubShift * .32 * trialWeight + hubShift * .04 * radarWeight;
-      key.color.lerp(warm, 1 - Math.exp(-4 * dt));
-      key.color.lerp(hubTones[hub.current] ?? warm, hubWeight * (1 - Math.exp(-4 * dt)));
       if (aspect < 1) {
         // Center macro subjects in portrait and lift them above the copy.
         desiredTarget.x += .055 * heroWeight;
@@ -199,6 +202,9 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
         MathUtils.damp(look.z, desiredTarget.z, 4, dt),
       );
       camera.lookAt(look);
+      camera.updateMatrixWorld();
+      matchBall.material.uniforms.uKey.value.copy(key.position).transformDirection(camera.matrixWorldInverse);
+      matchBall.material.uniforms.uFill.value.set(.8, .2, .4).transformDirection(camera.matrixWorldInverse);
 
       try {
         renderer.render(scene, camera);
@@ -230,7 +236,7 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
       try {
         renderer = new WebGLRenderer({ canvas: element!, context: context! });
         renderer.toneMapping = ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1;
+        renderer.toneMappingExposure = .93;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = PCFShadowMap;
         renderer.shadowMap.autoUpdate = false;
@@ -240,7 +246,7 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
         try {
           environment = pmrem.fromScene(room, .04);
           scene.environment = environment.texture;
-          scene.environmentIntensity = .45;
+          scene.environmentIntensity = .4;
         } finally {
           room.dispose();
           pmrem.dispose();
@@ -301,12 +307,15 @@ export default function StadiumWebGL({ chapter, hub, onMode }: Props) {
         });
         stage.add(model);
         scene.add(stage);
+        // Measure the animated mesh and turf after applying the stadium's world scale.
+        stage.updateWorldMatrix(true, true);
         ball = model.getObjectByName("sports-soccer-ball");
         if (!ball) throw new Error("Stadium football missing");
         authoredPosition.copy(ball.position);
         authoredScale.copy(ball.scale);
         const ballSize = new Box3().setFromObject(ball).getSize(new Vector3());
         ballRadius = Math.max(ballSize.x, ballSize.y, ballSize.z) / 2;
+        ball.traverse((object) => { if (object instanceof Mesh) object.visible = false; });
         // The first stadium_pitch primitive is the turf surface in this bundled GLB.
         const pitch = model.getObjectByName("stadium_pitch");
         let turf: Mesh | undefined;
