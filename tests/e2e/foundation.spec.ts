@@ -63,6 +63,15 @@ test("the lean landing keeps its navigation and passport accessible with reduced
   await expect(radar.locator(".stadium-passport-card").getByText("Gumla, Jharkhand")).toBeVisible();
   for (const width of [320, 360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
+    const crest = page.locator(".wordmark-mark");
+    const size = width <= 928 ? "40px" : "48px";
+    await expect(crest).toHaveCSS("width", size);
+    await expect(crest).toHaveCSS("height", size);
+    const home = await page.locator(".wordmark").boundingBox();
+    const navigation = await page.locator(width <= 928 ? ".nav-toggle" : ".nav-drawer").boundingBox();
+    expect(home!.height).toBeGreaterThanOrEqual(44);
+    expect(navigation!.x).toBeGreaterThanOrEqual(home!.x + home!.width);
+    expect(navigation!.y).toBeLessThan(home!.y + home!.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.locator("#home").getByRole("link", { name: "Explore Guest Pass", exact: true }).click();

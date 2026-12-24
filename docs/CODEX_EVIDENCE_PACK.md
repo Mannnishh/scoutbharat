@@ -23,8 +23,30 @@ Installed `find-animation-opportunities` and `improve-animations` project-locall
 | 4. Test | Approved | GPT-6.2 Sol (Medium) — system contracts and core logic are settled. This stage expands deterministic coverage against the approved release matrix. | `vitest`, `playwright-best-practices`, `security-best-practices`. See the [Stage 4 test matrix](STAGE_4_TEST_MATRIX.md). | Local SQLite and Chromium. Browser and deployment gaps are recorded in the matrix. |
 | 5. Review | Approved | GPT-6.2 Sol (High) — safeguarding, adversarial authorization and evidence integrity cross storage and service boundaries. | `security-best-practices`, `better-auth-best-practices`, `next-best-practices` and `code-simplification`. See the [Stage 5 audit](STAGE_5_REVIEW.md). | Reviewed locally against the synthetic contest scope. The final Codex review had zero findings. Provider and device assumptions are recorded in the audit. |
 | 6. Document | Approved | GPT-6.2 Sol (Light) · Synthesized verified repository artifacts and operating facts. | [README](../README.md), [architecture SVG](architecture.svg), [deployment runbook](STAGE_6_DOCUMENT.md) and this evidence update. | Verified repository paths, routes, npm scripts, Markdown links, SVG XML and the documentation-only diff. Codex review completed with zero findings. Hosted steps are pending Stage 7. |
-| 7. Ship | Production verified, docs awaiting review | GPT-6.2 Sol (Medium) · Hosted smoke, security checks and release documentation. | Playwright and security best practices. [Hosted verification](STAGE_7_SHIP.md) and [README](../README.md). | Merged release deployed. HTTP, Chromium and authorization checks passed. Previous deployment checked as a rollback candidate. |
-| 8. Automate | Pending | — | — | — |
+| 7. Ship | Merged & verified | GPT-6.2 Sol (Medium) · Hosted smoke, security checks and release documentation. | Playwright and security best practices. [Hosted verification](STAGE_7_SHIP.md) and [README](../README.md). | PR #7 deployed and PR #8 merged at `ebd9931`. HTTP, Chromium and authorization checks passed. Previous deployment checked as a rollback candidate. |
+| 8. Automate | Complete | GPT-6.2 Sol (Medium) · Repeatable checks against settled release contracts. | [Stage 8](STAGE_8_AUTOMATE.md), [checker](../scripts/verify-evidence.mjs), [CI](../.github/workflows/ci.yml) and [scheduled checks](../.github/workflows/scheduled-checks.yml). | PR #12 local verification recorded below. |
+
+### Model & Reasoning-Effort Discipline Summary
+
+| Effort | Why it fit the task | Examples |
+|---|---|---|
+| Light | Consolidate verified documentation or record an approved policy. | PR #6 runbook and PR #7 landing budget update |
+| Medium | Exercise settled contracts and verify release behavior. | PR #4 regression matrix, PR #8 hosted checks, PR #12 automation |
+| High | Trace decisions across authorization, storage, trust and privacy boundaries. | PRs #1–#3 foundation and workflows, PR #5 safeguarding |
+| Extra High | Reconcile shader output, camera framing and contrast across five chapters and two screen sizes. | PR #9 final colored-ball and twilight polish |
+
+### ₹0.00 Cost, Privacy & Security Ledger
+
+| Boundary | Evidence |
+|---|---|
+| Operating cost | Local SQLite and deterministic TypeScript rules require zero paid APIs or LLMs. Hosted ₹0.00 operation depends on Vercel Hobby and Turso Free eligibility and quotas. |
+| Assets and CSP | Local fonts, Three.js and stadium model. Zero external CDNs or font requests in tested landing flows. Strict nonce CSP online and static policy offline. |
+| Privacy | Zero raw media uploads in tested flows. Adult camera practice stays in the tab. Synthetic workspaces isolate profiles and enforce consent at access time. |
+| PR #1 | Local review disabled raw auth error logging and separated rate-limit windows. Codex reported zero findings. |
+| PR #2 | Codex caught disconnected retakes. A connected retake now links to the same player's offline drill without upgrading the original confidence. |
+| PR #3 | Codex caught appeal conflicts and stale restoration authority. Independent reviewers and decision-bound restoration protect the current ruling. |
+| PR #5 | Codex caught stale queue pruning and inconsistent error bounds. Scoped transaction checks protect new workspaces and offline validation matches the API. |
+| PR #7 | Codex caught stale scores after partial sync and reopening during backoff. Pending overrides now reload from the active profile's outbox. |
 
 ## Stage 1 provenance
 
@@ -286,3 +308,9 @@ Verification passed link checks, `git diff --check`, lint, typecheck, all **10 C
 - The header uses a 32 × 32 decorative mark inside its existing 44 px home link. The existing server capability check selects `Open Guest Pass` → `/demo` when member accounts are disabled, removing the duplicate guest link. Local member-enabled navigation and existing guest/member sessions retain their behavior. A local production-server request with `VERCEL=1` returned 200 and confirmed the hosted account label, destination and absence of the duplicate guest link without reaching a remote database.
 - Initial reduced-motion transfers exceeded 250 KiB (257,594 bytes mobile, 260,042 desktop). Applied the owner-approved 260 KiB ceiling in AGENTS.md and the two browser assertions. Final Chromium measurements: **257,585 bytes mobile**, **260,044 bytes desktop** (both below 266,240 bytes), and **1,822,648 bytes WebGL + GLB** (below 3,145,728 bytes).
 - Lint, typecheck, 70 unit tests, 16 Chromium tests, production build and git diff --check passed. The landing regression verifies the local logo request; existing responsive, session, offline and WebGL paths passed. No auth internals, database schema, API or generated offline dossier content changed.
+
+### PR #12 · Stage 8 automation and judge walkthrough
+
+- **GPT-6.2 Sol · Medium**, verified from turn metadata. The [Stage 8 notes](STAGE_8_AUTOMATE.md) cover read-only evidence verification, pull-request CI and weekly checks. The [README](../README.md) now links the walkthrough, limitations and PR ledger.
+- The existing crest asset renders at **48 × 48 px** on desktop and **40 × 40 px** at or below 58rem, with no new image bytes. Chromium checked a 44 px minimum home target, aligned navigation and zero overflow at 320, 360, 390, 768 and 1440 px. Local landing transfers were 257,600 bytes mobile and 260,042 bytes desktop with reduced motion, and 1,822,649 bytes with WebGL and the GLB.
+- Local checks passed evidence verification, lint, typecheck, **70 unit**, **33 integration** and **16 Chromium** tests, production build, high-severity npm audit (zero vulnerabilities) and git diff --check. A disposable negative fixture failed as expected for missing documents, broken links, sample credential and PII patterns, and altered CSP and camera declarations. GitHub-hosted execution follows the PR events. Deployment and physical-device checks remain manual.
