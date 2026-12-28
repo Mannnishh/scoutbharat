@@ -41,11 +41,14 @@ const patterns = [
   ["environment value", /^\s*(?:DATABASE_AUTH_TOKEN|BETTER_AUTH_SECRET|TURSO_AUTH_TOKEN|VERCEL_TOKEN|[A-Z_]+_API_KEY)\s*=\s*[^\s"'$][^\s]*$/m],
   ["personal data", /\b(?:phone|mobile|dob|dateOfBirth)\s*[:=]\s*["'](?:\+?\d[\d -]{9,}|\d{4}-\d{2}-\d{2})["']/i],
 ];
-const files = tracked.filter(path => /^(?:src|public|scripts|docs|\.github)\//.test(path));
-for (const path of files) {
+for (const path of tracked) {
   if (/(?:^|\/)\.env(?:\.|$)/.test(path) && !path.endsWith(".env.example")) {
     errors.push(path + ": tracked environment file");
   }
+}
+
+const files = tracked.filter(path => /^(?:src|public|scripts|docs|\.github)\//.test(path));
+for (const path of files) {
   if (!isFile(path)) continue;
   const data = readFileSync(path);
   if (data.includes(0)) continue;
