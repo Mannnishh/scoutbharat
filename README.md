@@ -1,16 +1,53 @@
-# ScoutBharat — Decentralized, Fraud-Resistant Grassroots Football Passport
+# ScoutBharat — a grassroots football passport for India
 
-ScoutBharat gives district and rural football players a portable benchmark passport and a guardian-mediated route to scouting. Capture works offline, then syncs aggregate results with their confidence tier intact. School, squad and solo provenance provide multiple paths into the system. The contest implementation uses a workspace-scoped SQLite/LibSQL service.
+**India’s grassroots talent isn’t missing — visibility is.**
 
-**Strictly Synthetic Contest Demo / ₹0 Operation.** The hosted site uses fictional profiles, synthetic benchmark attempts and a deterministic dossier engine. Local operation needs no paid services. Hosted operation depends on free-tier eligibility and quotas. [Live ScoutBharat](https://scoutbharat.vercel.app/) · [Hosted verification](docs/STAGE_7_SHIP.md) · [Deployment runbook](docs/STAGE_6_DOCUMENT.md)
+A player can run the fastest sprint in a district trial and still never reach an academy shortlist. Timing-gate systems can cost ₹50,000+ and scouts can’t visit 600+ districts. [Timing equipment example](https://www.browertiming.com/shop-timing-gates/p/smart-brower-tci-sprint-timing-hjw9h) · [District context](https://www.niti.gov.in/sites/default/files/2024-07/SDG_India_Index_2023-24.pdf#page=35)
 
-The landing page automatically enhances its static stadium poster with locally bundled Three.js and the supplied Blender stadium GLB. Reduced motion and unavailable WebGL use the poster. The budgets are 250 KiB for the core landing and 3 MiB for the complete WebGL path, with no third-party fonts or CDNs.
+ScoutBharat turns a basic smartphone and a standard 22 cm football into an offline-first, fraud-resistant football passport. A scout can see how a result was obtained, which attempts need a retest and what to check in person. An offline attempt keeps its lower confidence after reconnecting.
+
+**₹0.00 operating cost** for the local demo and eligible non-commercial hosting within free quotas. Child privacy was a design constraint from day one. The public demo uses fictional players, synthetic benchmarks and isolated workspaces. The [DPDP design decisions](docs/STAGE_1_UNDERSTAND.md) precede any future real-minor intake.
+
+## Judge walkthrough
+
+**90 seconds** · [Open ScoutBharat](https://scoutbharat.vercel.app/)
+
+1. **0–15 seconds · Matchday.** Tap open turf to bounce the stitched ball in the Blender stadium. The grass and lighting render locally with Three.js. Reduced motion uses a static poster.
+2. **15–35 seconds · [Drill Arena](https://scoutbharat.vercel.app/capture).** Start and stop the millisecond stopwatch or count wall passes. The optional adult-only motion gate uses changes in pixels on this device. Practice stays in memory and never becomes scout evidence.
+3. **35–50 seconds · [Scout Radar](https://scoutbharat.vercel.app/scout).** Filter four sample profiles from Imphal, Malappuram, Margao and Gumla by position or age bracket. No account is needed.
+4. **50–90 seconds · [Guest Pass](https://scoutbharat.vercel.app/demo).** Choose Guest Player, Coach or Scout for a private 24-hour workspace. As Player, run a guided simulation. Once offline readiness appears, disconnect, reload Capture, save an attempt and reconnect to sync. Switch to Scout, open a dossier and preview the A4 print. Explore [Open Trials](https://scoutbharat.vercel.app/trials) by state, bracket and position.
+
+For an extended check, use Coach to inspect school and squad provenance. As Scout, send a trial invite, then switch to Guardian to accept it. Try consent withdrawal last. The [release runbook](docs/STAGE_6_DOCUMENT.md) covers isolation, revocation and rollback.
+
+## Live today vs honest future scope
+
+| Live today | Before real-world use |
+|---|---|
+| Synthetic passports, consent controls and appeals | Legal review, verified guardian consent and safeguarding procedures before any real-minor intake |
+| Manual timing, experimental pixel motion gate and synthetic percentile references | Field-calibrated computer vision, measured timing accuracy and representative benchmarks |
+| Adult accounts on local SQLite and hosted Guest Pass workspaces | Independent identity and organization verification for real scouting |
+| Chromium software WebGL and simulated camera tests | Physical low-end Android camera, GPU and offline testing, plus Firefox and WebKit checks |
 
 ![ScoutBharat architecture and synthetic capture-to-dossier flow](docs/architecture.svg)
 
+## 8-stage build and PR ledger
+
+[Evidence pack](docs/CODEX_EVIDENCE_PACK.md) · [Repository rules](AGENTS.md)
+
+| Stage | Evidence | Pull requests |
+|---|---|---|
+| 1 · Understand | [Problem, trust and privacy](docs/STAGE_1_UNDERSTAND.md) | Owner-approved baseline |
+| 2 · Plan | [Architecture and contracts](docs/STAGE_2_PLAN.md) | Owner-approved plan |
+| 3 · Build | [Foundation, offline capture and scouting](docs/CODEX_EVIDENCE_PACK.md#stage-3a-verification) | [#1](https://github.com/Mannnishh/scoutbharat/pull/1) · [#2](https://github.com/Mannnishh/scoutbharat/pull/2) · [#3](https://github.com/Mannnishh/scoutbharat/pull/3) |
+| 4 · Test | [Regression matrix](docs/STAGE_4_TEST_MATRIX.md) | [#4](https://github.com/Mannnishh/scoutbharat/pull/4) |
+| 5 · Review | [Safeguarding audit](docs/STAGE_5_REVIEW.md) | [#5](https://github.com/Mannnishh/scoutbharat/pull/5) |
+| 6 · Document | [Runbook](docs/STAGE_6_DOCUMENT.md) and product upgrades | [#6](https://github.com/Mannnishh/scoutbharat/pull/6) · [#7](https://github.com/Mannnishh/scoutbharat/pull/7) |
+| 7 · Ship | [Hosted verification](docs/STAGE_7_SHIP.md), stadium, practice and branding follow-ups | [#8](https://github.com/Mannnishh/scoutbharat/pull/8) · [#9](https://github.com/Mannnishh/scoutbharat/pull/9) · [#10](https://github.com/Mannnishh/scoutbharat/pull/10) · [#11](https://github.com/Mannnishh/scoutbharat/pull/11) |
+| 8 · Automate | [Read-only checks and CI](docs/STAGE_8_AUTOMATE.md) | [#12](https://github.com/Mannnishh/scoutbharat/pull/12) · Open for review |
+
 ## Local setup and verification
 
-Use Node.js **22 or newer** and npm. From a fresh checkout, run:
+Use Node.js 22 or newer, npm and Git. The default local SQLite setup needs no remote credentials. See [.env.example](.env.example) for optional settings.
 
 ```sh
 npm ci
@@ -19,39 +56,16 @@ npx playwright install chromium
 npm run dev
 ```
 
-Open `http://localhost:3000/demo`. The migration command prepares the local SQLite file and creates an ignored local auth secret when needed. The dev command also applies migrations. Stop the dev server before running the checks from the checkout:
+Open [localhost:3000](http://localhost:3000/). Stop the dev server before running the checks. Playwright builds and starts its own server with isolated synthetic SQLite fixtures.
 
 ```sh
+npm run verify:evidence
 npm run lint
 npm run typecheck
 npm run test:unit
 npm run test:integration
 npm run test:e2e
 npm run build
+npm audit --audit-level=high
+git diff --check
 ```
-
-Playwright starts its own production build and server with an isolated synthetic SQLite database.
-
-| Variable in [.env.example](.env.example) | Local setup |
-|---|---|
-| `DATABASE_URL` | Defaults to `file:./scoutbharat.db`. |
-| `DATABASE_AUTH_TOKEN` | Leave blank for local SQLite. |
-| `BETTER_AUTH_SECRET` | Leave unset to use the generated local secret. |
-| `BETTER_AUTH_URL` | Defaults to `http://localhost:3000`. Use the exact browser origin for custom local configuration. |
-
-## Judge walkthrough
-
-1. Open [Guest Pass](https://scoutbharat.vercel.app/demo) or [Join](https://scoutbharat.vercel.app/join). Choose **Guest Player**, **Guest Coach**, or **Guest Scout** to start a private 24-hour workspace. Use the launcher to switch personas within that workspace. Persistent adult member sign-up and sign-in are available on a local SQLite checkout.
-2. As **Guardian**, open [Capture](https://scoutbharat.vercel.app/capture). **Live Camera Mode** offers an adult-only, on-device practice HUD after self-confirmation and browser permission. For a passport result, use **Run Guided Simulation**, check **Course marked and clear**, show the gesture prompt and save a synthetic attempt. For offline capture, wait for **Offline capture ready on this device**, disconnect in browser network tools and reload `/capture`. Save an attempt in the offline shell, reload, reconnect and choose **Sync now**. A passing offline attempt remains `offline_queued`.
-3. Guardian consent is exposed through `POST /api/v1/players/{id}/consent`. Use the player ID from the passport and its current `consent.version` from `GET /api/v1/players/{id}`. Submit JSON with `action` set to `share`, `unshare` or `withdraw` and `expectedVersion` set to that version. Use the same origin and the session's `x-csrf-token` from `GET /api/auth/get-session` (`data.csrfToken`). Withdrawal ends capture access in the current workspace, so try it after the capture demo. At `/appeals`, open an appeal on a seeded disputed result and optionally withdraw it.
-4. Switch to **PT teacher** and open **Endorsements** to see the assigned synthetic roster. The desk offers a school endorsement when a school-assigned player has benchmark evidence, and squad claim creation when the player is on the teacher's roster. Squad confirmation requires at least 12 eligible votes and a two-thirds affirmative quorum. The [integration suite](tests/integration/demo.test.ts) exercises the eligible synthetic voters.
-5. Switch to **Academy scout**, open **Scout Radar**, and filter by bracket, position, region, drill or percentile. Filter State to Manipur for a seeded prospect. Choose **Open dossier** and **Print dossier** for A4 output with synthetic provenance. Send a trial invite from Radar using a future slot within 30 days. Switch back to Guardian, open **Trial invites**, and accept it.
-6. Open [Open Trials](https://scoutbharat.vercel.app/trials) to filter sample listings by state, bracket and position. As **Guardian**, the seeded U-15 midfielder can apply to the Imphal sample listing when it is upcoming. Apply before withdrawing consent for that player.
-
-## Operating limits
-
-The Guardian's **Build Your Synthetic Player Card** form creates up to three private players per workspace from fictional presets. Open a saved passport to capture for that player, then choose whether to allow scout sharing. Pending attempts survive switches between owned players in the same workspace. Sync works on the player opened in Capture.
-
-The percentile references are synthetic calibration examples. Guided Simulation exercises the liveness and measurement checks. Adult camera practice runs separately on `/capture` and keeps the video in the tab. The public site accepts no real minor profiles. A 24-hour workspace expiry ends access. Bounded database cleanup occurs during later Guest Pass launches.
-
-Local SQLite and hosted Chromium were verified, including offline reconnect, responsive layouts and A4 PDF. Hosted camera verification used a fake camera. Physical cameras, low-end Android hardware, and offline behavior in Firefox and WebKit remain unverified. [Hosted verification](docs/STAGE_7_SHIP.md) · [Test matrix](docs/STAGE_4_TEST_MATRIX.md) · [Safeguarding review](docs/STAGE_5_REVIEW.md) · [Evidence pack](docs/CODEX_EVIDENCE_PACK.md)

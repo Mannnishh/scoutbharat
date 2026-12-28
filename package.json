@@ -13,6 +13,7 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
+    "verify:evidence": "node scripts/verify-evidence.mjs",
     "prebuild": "npm run build:offline",
     "build": "next build --webpack",
     "build:offline": "node scripts/build-offline-dossier.mjs"
